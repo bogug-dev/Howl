@@ -192,8 +192,7 @@ function ape(){
   for(const x of [-.22,.22]){blob(skin,.075,.085,.04,x,.04,0,head); blob(tan,.045,.052,.02,x*1.01,.04,-.03,head);}
   blob(skin,.22,.25,.2,0,0,0,body); blob(tan,.14,.16,.08,0,-.03,-.13,body); part(ball(.022),dk,0,-.09,-.215,body);
   for(const x of [-.19,.19]) blob(skin,.09,.08,.09,x,.2,0,body); blob(skin,.07,.07,.09,0,-.14,.2,body);
-  const hands=[0,1].map(i=>{const h=new THREE.Group(), side=i?1:-1; blob(tan,.062,.04,.068,0,0,0,h); blob(skin,.045,.04,.04,0,0,.06,h);
-    for(let f=-1;f<=1;f++){limb(tan,[f*.035,0,-.045],[f*.05,-.005,-.12],.018,h); blob(dk,.01,.008,.012,f*.053,.008,-.135,h);} limb(tan,[-side*.05,0,0],[-side*.095,-.005,-.045],.019,h); g.add(h); return h;});
+  const hands=[0,1].map(()=>{const h=new THREE.Group(); blob(tan,.068,.055,.08,0,0,-.015,h); g.add(h); return h;});
   const arms=[0,1].map(()=>[part(cyl(.042,.052,1),skin,0,0,0,g),part(cyl(.036,.044,1),skin,0,0,0,g)]);
   const jelly=[-1,1].map(x=>{const l=[0,1,2].map(i=>blob(skin,.075-i*.008,.13,.075-i*.008,x*.11,-.22-i*.2,0,body)); l.push(blob(tan,.09,.05,.13,x*.11,-.82,-.05,body)); l.forEach(o=>o.visible=false); return l;});
   const pack=backpack(); body.add(pack); const axe=pickaxe(); axe.visible=false; hands[1].add(axe); const ham=hammer(); ham.visible=false; g.add(ham);
@@ -836,16 +835,16 @@ function climb(dt){
   if(frozen) return;
   vel.y-=9.8*grav*dt; if(grav<1) vel.multiplyScalar(1-dt*.15); rig.position.addScaledVector(vel,dt);
   push.set(0,0,0); let n=0;
+  const la=hands.find(h=>h.side==='left')?.pad?.axes, sticking=!!la&&Math.hypot(la[2]||0,la[3]||0)>.2;
   for(const h of hands){
     if(!h.side) continue;
     rig.updateMatrixWorld(true); h.grip.getWorldPosition(tmp); fix.copy(tmp);
     let hit=collide(fix,.09);
-    h.still=h.was.distanceTo(h.grip.position)<dt*.3?(h.still||0)+dt:0;
-    if(hit&&fix.y<.13&&fix.y>tmp.y+1e-4){ // the ground only pushes back when you swing down onto it, so arms can hang
-      const swung=h.prevY>=.09&&tmp.y<h.prevY; if((!h.touch&&!swung)||h.still>.25) hit=false; }
-    h.prevY=tmp.y;
+    if(floorY===0&&tmp.y<.09){ fix.set(tmp.x,.09,tmp.z); hit=true; }
+    if(h.touch&&h.last.distanceTo(tmp)>1.6) h.touch=false; // teleported: let go
     if(hit){
-      if(h.touch) fix.copy(h.last); else { pulse(h,.3,30); if(h.was.distanceTo(h.grip.position)>dt*1.1) noiseUntil=performance.now()+600; }
+      if(h.touch){ if(sticking){h.last.x=tmp.x; h.last.z=tmp.z;} fix.copy(h.last); } // the stick still walks while your hands rest on the floor
+      else { pulse(h,.3,30); if(h.was.distanceTo(h.grip.position)>dt*1.1) noiseUntil=performance.now()+600; }
       push.add(fix).sub(tmp); n++; h.touch=true; h.last.copy(fix);
     } else h.touch=false;
     h.was.copy(h.grip.position);
@@ -884,7 +883,7 @@ function joystickTurn(dt){
   if(turnMode==='snap'){ if(Math.abs(x)>.7&&turnReady){a=-Math.sign(x)*Math.PI/6; turnReady=false;} if(Math.abs(x)<.3) turnReady=true; }
   if(!a) return;
   rig.updateMatrixWorld(true); camera.getWorldPosition(before); rig.rotation.y+=a; rig.updateMatrixWorld(true); camera.getWorldPosition(after);
-  rig.position.add(before.sub(after)); vel.applyAxisAngle(UP,a);
+  rig.position.add(before.sub(after)); vel.applyAxisAngle(UP,a); for(const k of hands) k.touch=false;
 }
 const platGeo=box(.36,.06,.36), platMat=new THREE.MeshBasicMaterial({color:0x8a5cff,transparent:true,opacity:.75}), platPool=new Map();
 function platforms(){
