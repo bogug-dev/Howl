@@ -6,7 +6,9 @@
 <title>Howl Hollow</title>
 <style>
 body{margin:0;background:#07090f;color:#eee;font:16px sans-serif;overflow:hidden}
-#ui{position:fixed;left:12px;top:12px;max-width:320px;background:#141a28ee;padding:14px;border-radius:12px}
+#ui{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;background:#0b0e1a;transition:opacity .6s;text-align:center;z-index:5}
+#ui h1{color:#ffb637;letter-spacing:4px}#track{width:240px;height:14px;background:#222a44;border-radius:8px;overflow:hidden;margin-bottom:12px}#bar{width:0;height:100%;background:#45e0d0;transition:width 1.8s}
+#ui.done{opacity:0;pointer-events:none}
 input,button{font:inherit;margin:4px 0;padding:8px;width:100%;box-sizing:border-box;border-radius:6px;border:0}
 button{background:#ffb637;font-weight:bold}
 </style>
@@ -14,15 +16,7 @@ button{background:#ffb637;font-weight:bold}
 <script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"></script>
 </head>
 <body>
-<div id="ui">
-  <b>HOWL HOLLOW</b>
-  <input id="name" placeholder="Your name" maxlength="14">
-  <input id="pin" type="password" placeholder="Owner password (owner only)">
-  <input id="room" placeholder="Room code" maxlength="12">
-  <button id="host">Create room</button>
-  <button id="join">Join room</button>
-  <div id="msg">Create or join a room, then press Enter VR.</div>
-</div>
+<div id="ui"><h1>HOWL HOLLOW</h1><div id="track"><div id="bar"></div></div><div id="msg">Loading the school...</div></div>
 <script type="module">
 import * as THREE from 'three';
 import {VRButton} from 'three/addons/webxr/VRButton.js';
@@ -73,7 +67,8 @@ function sign(text,color,x,y,z){const s=textSprite(text,color); s.position.set(x
 
 block(15,-.5,0,102,1,72,0x8d8578);
 // outer walls (east wall has the cave opening)
-block(0,2.5,-35.5,70,5,1,brick,true); block(0,2.5,35.5,70,5,1,brick,true); block(-35.5,2.5,0,1,5,70,brick,true);
+block(0,2.5,-35.5,70,5,1,brick,true); block(-19,2.5,35.5,32,5,1,brick,true); block(19,2.5,35.5,32,5,1,brick,true); block(0,4,35.5,6,2,1,brick,true);
+block(0,-.5,43,20,1,14,0x6d4f8a); block(-10.3,2.5,43,.6,5,14,brick,true); block(10.3,2.5,43,.6,5,14,brick,true); block(0,2.5,50.3,21,5,.6,brick,true); block(0,5.25,43,21,.5,14,0xcfc8ba); block(-35.5,2.5,0,1,5,70,brick,true);
 block(35.5,2.5,-19.5,1,5,31,brick,true); block(35.5,2.5,19.5,1,5,31,brick,true); block(35.5,4.3,0,1.4,1.4,8,rock,true);
 for(let i=0;i<9;i++){ for(const z of [-4.3,4.3]) fixedMesh(new THREE.DodecahedronGeometry(.6),rock,35,i*.45,z); fixedMesh(new THREE.DodecahedronGeometry(.7),rock,35,4,-4+i); }
 // main hallway walls, with doorways, open where the cross hall meets them
@@ -85,7 +80,7 @@ for(const side of [-1,1]){
   wallX(22,Math.min(side*5,side*18),Math.max(side*5,side*18)); wallX(22,Math.min(side*22,side*35),Math.max(side*22,side*35));
   block(side*10,2.5,28.5,.6,5,13,brick,true);
   // lockers
-  for(let z=-34;z<21;z+=1.1) if(Math.abs(z+26)>2.2&&Math.abs(z+11)>2.2&&Math.abs(z-13)>2.2&&Math.abs(z)>4.6) { block(side*4.45,.9,z,.5,1.8,1,[0x3d7bd9,0xe0a030,0x3fae7a][Math.floor(rnd()*3)]);
+  for(let z=-34;z<21;z+=1.1) if(z>-30.5&&Math.abs(z+26)>2.2&&Math.abs(z+11)>2.2&&Math.abs(z-13)>2.2&&Math.abs(z)>4.6) { block(side*4.45,.9,z,.5,1.8,1,[0x3d7bd9,0xe0a030,0x3fae7a][Math.floor(rnd()*3)]);
     const face=side*4.19; for(const y of [1.45,1.55,1.65]) fixedMesh(new THREE.BoxGeometry(.02,.03,.5),mat(0x222733),face,y,z);
     fixedMesh(new THREE.BoxGeometry(.05,.14,.06),mat(0xd8dde6),face,.95,z+.3); fixedMesh(new THREE.BoxGeometry(.02,1.75,.04),mat(0x222733),face,.9,z+.5); }
 }
@@ -112,7 +107,7 @@ function windowAt(x,z,alongX){
   fixedMesh(sz(2.75,1.75),sky,x+inX,2.6,z+inZ);
   fixedMesh(sz(.1,1.8),frame,x+inX*2,2.6,z+inZ*2); fixedMesh(sz(2.8,.1),frame,x+inX*2,2.6,z+inZ*2);
 }
-for(let x=-30;x<=30;x+=6){ if(Math.abs(x)>3) windowAt(x,-34.95,true); windowAt(x,34.95,true); }
+for(let x=-30;x<=30;x+=6){ if(Math.abs(x)>3) windowAt(x,-34.95,true); if(Math.abs(x)>4) windowAt(x,34.95,true); }
 for(let z=-30;z<=30;z+=6){ windowAt(-34.95,z,false); if(Math.abs(z)>8) windowAt(34.95,z,false); }
 // swinging doors: they open when a player or monster comes near
 const doors=[];
@@ -129,6 +124,7 @@ function door(x,z,width,alongZ){
 }
 for(const x of [-5,5]) for(const z of [-26,-11,13]) door(x,z,3,true);
 for(const x of [-20,20]) door(x,22,4,false);
+block(-3,2.5,-31,4,5,.6,brick,true); block(3,2.5,-31,4,5,.6,brick,true); door(0,-31,2,false); doors.at(-1).admin=true;
 // ore price board at the mine entrance
 function priceBoard(){
   const c=document.createElement('canvas'); c.width=1024; c.height=512; const g=c.getContext('2d');
@@ -155,9 +151,9 @@ sign('MINE →','#7fffb0',31,3,0);
 block(0,.006,28.5,19.4,.012,13,0x3fae7a);
 const SPAWN=[0,0,28];
 const inBase=(x,z)=>z>22&&Math.abs(x)<10;
-const RECYCLERS=[new THREE.Vector3(0,.4,33),new THREE.Vector3(38,.4,-3)];
+const RECYCLERS=[new THREE.Vector3(-4,.4,33),new THREE.Vector3(38,.4,-3)];
 for(const r of RECYCLERS){block(r.x,.2,r.z,1.2,.4,1.2,0x2f9e5f); sign('RECYCLER','#7fffb0',r.x,1.3,r.z);}
-sign('SHOP','#ffd23f',-6.5,2,29); sign('MIRROR','#8ff0ff',5,2.5,28); sign('COMPUTER','#8ff0ff',5.5,1.8,33.8);
+sign('COSMETICS','#ffd23f',0,3.5,34.6); sign('ADMINS ONLY','#ff5a5a',0,3.6,-30.4); sign('MY COSMETICS','#8ff0ff',9.3,2.4,31.6); sign('MIRROR','#8ff0ff',5,2.5,28); sign('COMPUTER','#8ff0ff',5.5,1.8,33.8);
 for(const [m,list] of batches){const mesh=new THREE.Mesh(mergeGeometries(list),m); mesh.matrixAutoUpdate=false; scene.add(mesh);}
 for(const x of signs) scene.add(x);
 priceBoard();
@@ -171,9 +167,8 @@ function drop(s){scene.remove(s); s.material.map.dispose(); s.material.dispose()
 
 /* ---------- silly apes, cosmetics and monster ---------- */
 const COLORS=[0xa0673f,0xff5a5a,0xff9f2e,0xffe14a,0x59d65a,0x38c8ff,0x8a6cff,0xff72c4,0xf4f4f4,0x333340];
-const ITEMS=[
-  {id:'party',name:'Party Hat',cost:0,slot:'hat'},{id:'shades',name:'Shades',cost:50,slot:'face'},{id:'stache',name:'Moustache',cost:80,slot:'face'},
-  {id:'propeller',name:'Propeller Cap',cost:150,slot:'hat'},{id:'banana',name:'Head Banana',cost:200,slot:'hat'},{id:'tophat',name:'Top Hat',cost:300,slot:'hat'},{id:'crown',name:'Crown',cost:750,slot:'hat'}];
+const ITEMS=[{id:'party',name:'Party Hat',cost:0,slot:'hat'},{id:'shades',name:'Shades',cost:4000,slot:'face'},{id:'stache',name:'Moustache',cost:5000,slot:'face'},{id:'clown',name:'Clown Nose',cost:6000,slot:'face'},{id:'bowtie',name:'Bow Tie',cost:7000,slot:'body'},{id:'beanie',name:'Beanie',cost:8000,slot:'hat'},{id:'flower',name:'Flower',cost:9000,slot:'hat'},{id:'glasses',name:'Nerd Glasses',cost:10000,slot:'face'},{id:'propeller',name:'Propeller Cap',cost:12000,slot:'hat'},{id:'cone',name:'Traffic Cone',cost:15000,slot:'hat'},{id:'scarf',name:'Scarf',cost:18000,slot:'body'},{id:'banana',name:'Head Banana',cost:20000,slot:'hat'},{id:'bunny',name:'Bunny Ears',cost:25000,slot:'hat'},{id:'chef',name:'Chef Hat',cost:30000,slot:'hat'},{id:'tophat',name:'Top Hat',cost:40000,slot:'hat'},{id:'phones',name:'Headphones',cost:50000,slot:'hat'},{id:'wizard',name:'Wizard Hat',cost:65000,slot:'hat'},{id:'horns',name:'Devil Horns',cost:80000,slot:'hat'},{id:'chain',name:'Gold Chain',cost:100000,slot:'body'},{id:'cape',name:'Hero Cape',cost:120000,slot:'body'},{id:'halo',name:'Halo',cost:150000,slot:'hat'},{id:'crown',name:'Crown',cost:250000,slot:'hat'},{id:'admin',name:'Admin Badge',cost:0,slot:'badge',admin:true}];
+const SLOTS=['hat','face','body','badge'];
 const UP=new THREE.Vector3(0,1,0);
 function part(geo,m,x,y,z,parent){const o=new THREE.Mesh(geo,m); o.position.set(x,y,z); parent.add(o); return o;}
 const ball=r=>new THREE.IcosahedronGeometry(r,1), cyl=(a,b,h)=>new THREE.CylinderGeometry(a,b,h,10), box=(w,h,d)=>new THREE.BoxGeometry(w,h,d);
@@ -186,6 +181,23 @@ function cosmetic(id){
   if(id==='banana'){const b=part(new THREE.TorusGeometry(.14,.035,6,12,Math.PI*.8),mat(0xffe135),0,.16,0,g); b.rotation.z=.3;}
   if(id==='tophat'){part(cyl(.17,.17,.02),black,0,.18,0,g); part(cyl(.11,.11,.22),black,0,.3,0,g); part(cyl(.113,.113,.04),mat(0xd12f4a),0,.22,0,g);}
   if(id==='crown'){part(cyl(.12,.11,.07),gold,0,.19,0,g); for(let i=0;i<5;i++){const a=i*Math.PI*2/5; part(new THREE.ConeGeometry(.03,.09,4),gold,Math.sin(a)*.1,.27,Math.cos(a)*.1,g);}}
+  const red=mat(0xe23b4e), white=mat(0xf4f4f4);
+  if(id==='clown') part(ball(.05),red,0,-.04,-.26,g);
+  if(id==='bowtie') for(const x of [-.045,.045]) part(new THREE.ConeGeometry(.04,.08,8),red,x,.23,-.26,g).rotation.z=x>0?Math.PI/2:-Math.PI/2;
+  if(id==='beanie'){part(cyl(.1,.18,.13),mat(0x3b6fd9),0,.2,0,g); part(ball(.045),white,0,.3,0,g);}
+  if(id==='flower'){part(ball(.035),gold,.13,.2,-.06,g); for(let i=0;i<5;i++) part(ball(.035),mat(0xff8fd0),.13+Math.cos(i*1.26)*.055,.2+Math.sin(i*1.26)*.055,-.05,g);}
+  if(id==='glasses'){for(const x of [-.085,.08]) part(new THREE.TorusGeometry(.07,.012,8,18),black,x,.06,-.26,g); part(box(.04,.012,.012),black,0,.06,-.26,g);}
+  if(id==='cone'){part(new THREE.ConeGeometry(.11,.34,14),mat(0xff7a1a),0,.34,0,g); part(box(.3,.03,.3),mat(0xff7a1a),0,.18,0,g); part(cyl(.062,.078,.05),white,0,.33,0,g);}
+  if(id==='scarf'){part(new THREE.TorusGeometry(.17,.045,8,20),red,0,.22,0,g).rotation.x=Math.PI/2; part(box(.08,.18,.04),red,.1,.14,-.23,g);}
+  if(id==='bunny') for(const x of [-.08,.08]){part(cyl(.035,.04,.28),white,x,.32,0,g).rotation.z=-x*2; part(box(.025,.2,.01),mat(0xff9fc0),x*1.15,.33,-.04,g).rotation.z=-x*2;}
+  if(id==='chef'){part(cyl(.11,.11,.14),white,0,.24,0,g); part(ball(.16),white,0,.36,0,g);}
+  if(id==='phones'){part(new THREE.TorusGeometry(.23,.022,8,18,Math.PI),black,0,.02,0,g); for(const x of [-.23,.23]) part(ball(.075),mat(0x8a5cff),x,.02,0,g);}
+  if(id==='wizard'){part(cyl(.24,.24,.02),mat(0x4a2fb0),0,.17,0,g); part(new THREE.ConeGeometry(.13,.4,14),mat(0x4a2fb0),0,.37,0,g); part(ball(.035),gold,.04,.34,-.1,g);}
+  if(id==='horns') for(const x of [-.11,.11]) part(new THREE.ConeGeometry(.045,.17,10),red,x,.24,-.02,g).rotation.z=-x*3;
+  if(id==='chain'){part(new THREE.TorusGeometry(.13,.016,8,22),gold,0,.2,-.17,g).rotation.x=1.1; part(ball(.04),gold,0,.14,-.29,g);}
+  if(id==='cape'){const c=part(box(.4,.5,.02),red,0,.02,.3,g); c.rotation.x=-.2;}
+  if(id==='halo') part(new THREE.TorusGeometry(.13,.018,8,24),glow(0xfff08a),0,.33,0,g).rotation.x=Math.PI/2;
+  if(id==='admin'){part(cyl(.075,.075,.02),gold,.13,.22,-.24,g).rotation.x=Math.PI/2; const t=textSprite('ADMIN','#ffffff'); t.scale.set(.26,.065,1); t.position.set(.13,.22,-.27); g.add(t);}
   return g;
 }
 // one arm = upper + lower tube, with a bent elbow between shoulder and hand
@@ -198,13 +210,14 @@ function ape(){
   part(ball(.21),skin,0,0,0,head); part(ball(.12),tan,0,-.07,-.13,head);
   part(ball(.075),white,-.08,.06,-.17,head); part(ball(.022),black,-.07,.055,-.24,head);  // one big eye
   part(ball(.052),white,.085,.075,-.175,head); part(ball(.022),black,.08,.085,-.225,head); // one small eye
-  part(box(.07,.09,.02),mat(0xff5c8a),.02,-.155,-.21,head).rotation.x=.5;                  // tongue out
+  const mouth=new THREE.Group(); mouth.position.set(0,-.125,-.232); head.add(mouth);
+  blob(glow(0x2a0508),.065,.04,.025,0,0,0,mouth); part(box(.045,.04,.015),mat(0xff5c8a),.012,-.025,-.022,mouth); mouth.scale.y=.3;
   for(const x of [-.22,.22]) part(ball(.085),skin,x,.04,0,head);
   part(ball(.22),skin,0,0,0,body).scale.set(1,1.15,.9); part(ball(.15),tan,0,-.04,-.09,body); part(ball(.025),black,0,-.07,-.24,body);
   const hands=[0,1].map(()=>{const h=new THREE.Group(); part(ball(.09),tan,0,0,0,h); g.add(h); return h;});
   const arms=[0,1].map(()=>[bone(skin,g),bone(skin,g)]);
   body.add(backpack()); const axe=pickaxe(); axe.visible=false; hands[1].add(axe);
-  g.add(head,body); scene.add(g); return {g,head,body,hands,arms,skin,axe,tags:[],key:'',look:''};
+  g.add(head,body); scene.add(g); return {g,head,body,hands,arms,skin,axe,mouth,plate:null,tags:[],key:'',look:''};
 }
 function pose(a,head,yaw,l,r,now){
   a.head.position.set(...head); a.head.rotation.y=yaw; a.body.position.set(head[0],head[1]-.42,head[2]); a.body.rotation.y=yaw;
@@ -215,10 +228,10 @@ function pose(a,head,yaw,l,r,now){
   a.head.getObjectByName('spin')?.rotation.set(0,now*.02,0);
 }
 function dress(a,color,wear){
-  a.skin.color.set(COLORS[color]??COLORS[0]); const look=(wear?.hat||'')+'|'+(wear?.face||'');
+  a.skin.color.set(COLORS[color]??COLORS[0]); const look=SLOTS.map(k=>wear?.[k]||'').join('|');
   if(a.look===look) return; a.look=look;
-  for(const c of [...a.head.children]) if(c.userData.cos) a.head.remove(c);
-  for(const id of [wear?.hat,wear?.face]) if(id){const c=cosmetic(id); c.userData.cos=true; a.head.add(c);}
+  for(const h of [a.head,a.body]) for(const c of [...h.children]) if(c.userData.cos) h.remove(c);
+  for(const slot of SLOTS){const id=wear?.[slot]; if(!id) continue; const c=cosmetic(id); c.userData.cos=true; (slot==='body'||slot==='badge'?a.body:a.head).add(c);}
 }
 // smooth, rounded monsters
 const skinMats=new Map(), soft=c=>{let m=skinMats.get(c); if(!m) skinMats.set(c,m=new THREE.MeshPhongMaterial({color:c,shininess:35,specular:0x333344})); return m;};
@@ -313,7 +326,8 @@ let isHost=false,isOwner=false,peer=null,conn=null,myId='solo',myName='ape',star
 let players={}, ores=[], frozenMonster=false, god=false, speed=1, held=null, loud=0, frozen=false;
 const banned=store.get('hh_bans',[]), saves=store.get('hh_saves',{});
 const clients={}; // id -> connection (host only)
-let myColor=store.get('hh_color',0), owner_=false, session=0;
+let myColor=store.get('hh_color',0), owner_=false, session=0, roomCode='';
+const admins=store.get('hh_admins',[]);
 const me_=()=>players[myId];
 const oreGeo=mergeGeometries([[0,.06,0,.085,2,0,0],[.09,0,.02,.06,1.8,0,-.6],[-.09,0,0,.065,1.7,0,.6],[0,-.01,.09,.055,1.6,.65,0],[.02,-.01,-.09,.06,1.7,-.65,0]]
   .map(([x,y,z,r,h,rx,rz])=>new THREE.OctahedronGeometry(r).scale(1,h,1).rotateX(rx).rotateZ(rz).translate(x,y,z)));
@@ -336,10 +350,10 @@ function vein(){ // ore stuck in a mine wall until it has been hit enough times
 const myCos=()=>store.get('hh_cos',{owned:['party'],wear:{}});
 function keepCos(p,c){ // cosmetics you bought travel with you between rooms
   if(!c) return; const valid=id=>ITEMS.some(i=>i.id===id);
-  p.owned=[...new Set([...p.owned,...(Array.isArray(c.owned)?c.owned.filter(valid):[])])];
-  if(c.wear) for(const slot of ['hat','face']) p.wear={...p.wear,[slot]:p.owned.includes(c.wear[slot])?c.wear[slot]:null};
+  p.owned=[...new Set([...p.owned,...(Array.isArray(c.owned)?c.owned.filter(valid):[])])].filter(id=>p.admin||id!=='admin');
+  if(c.wear) for(const slot of SLOTS) p.wear={...p.wear,[slot]:p.owned.includes(c.wear[slot])?c.wear[slot]:null};
 }
-function profile(dev,name,owner){const s=saves[dev]||{coins:0,xp:0,lvl:1}; return {dev,name,owner,coins:s.coins,xp:s.xp,lvl:s.lvl,owned:s.owned||['party'],wear:s.wear||{},color:s.color||0,bag:s.bag||[],pose:null};}
+function profile(dev,name,owner){const s=saves[dev]||{coins:0,xp:0,lvl:1}; return {dev,name,owner,admin:owner||admins.includes(dev),coins:s.coins,xp:s.xp,lvl:s.lvl,owned:s.owned||['party'],wear:s.wear||{},color:s.color||0,bag:s.bag||[],pose:null};}
 function persist(){for(const p of Object.values(players)) saves[p.dev]={coins:p.coins,xp:p.xp,lvl:p.lvl,owned:p.owned,wear:p.wear,color:p.color,bag:p.bag}; store.set('hh_saves',saves);}
 const vec=a=>Array.isArray(a)&&a.length===3&&a.every(Number.isFinite);
 const clean=s=>String(s||'ape').replace(/[^\w ]/g,'').trim().slice(0,14)||'ape';
@@ -356,15 +370,16 @@ function hostState(name){
   isHost=true; isOwner=owner_; myName=name; myId='host'; started=true;
   players={host:profile(device,name,owner_)}; players.host.color=myColor; keepCos(players.host,myCos()); ores=Array.from({length:40},vein);
 }
-function solo(){cleanup(); hostState(myName); $('room').value=''; say('Playing alone');}
+function solo(){cleanup(); roomCode=''; hostState(myName); say('Playing alone'); drawComputer();}
 function hostRoom(code){
   cleanup(); const my=session, name=myName;
   peer=new Peer('howlhollow-'+code); peer.on('error',e=>{if(my!==session) return; say('Network: '+e.type); if(!started) solo();});
-  peer.on('open',()=>{if(my!==session) return; hostState(name); say('Room '+code+' is open');});
+  peer.on('open',()=>{if(my!==session) return; hostState(name); roomCode=code; say('Room '+code+' is open'); drawComputer();});
   peer.on('connection',c=>{c.on('data',m=>{if(my===session) onHost(c,m);}); c.on('close',()=>{if(my===session) leave(c.peer);});});
 }
 function joinRoom(code){
   if(myName.toLowerCase()===OWNER_NAME) return say('The owner has to create the room');
+  roomCode=code;
   cleanup(); const my=session; isHost=isOwner=false; say('Joining '+code);
   peer=new Peer(); peer.on('error',e=>{if(my!==session) return; say('Network: '+e.type); solo();});
   peer.on('open',id=>{if(my!==session) return; myId=id; conn=peer.connect('howlhollow-'+code);
@@ -374,14 +389,19 @@ function joinRoom(code){
   });
 }
 const cleanCode=v=>String(v).replace(/[^a-z0-9]/gi,'').toLowerCase().slice(0,12);
-async function setIdentity(){
-  myName=clean($('name').value); owner_=false;
-  if(myName.toLowerCase()===OWNER_NAME&&$('pin').value.trim()){ if(await sha($('pin').value.trim())!==OWNER_HASH){say('Wrong owner password'); return false;} owner_=true; }
-  else if(myName.toLowerCase()===OWNER_NAME){say('Enter the owner password'); return false;}
-  return true;
+let myKey=store.get('hh_key','');
+async function refreshOwner(){ owner_=myName.toLowerCase()===OWNER_NAME&&!!myKey&&await sha(myKey)===OWNER_HASH; return owner_; }
+function createRoom(){const code=Math.random().toString(36).slice(2,7); roomCode=code; hostRoom(code);}
+async function setName(v){
+  const n=clean(v);
+  if(n.toLowerCase()===OWNER_NAME){ myName=n; if(!await refreshOwner()){ page='key'; typed=''; drawComputer(); return; } }
+  myName=n; await refreshOwner(); store.set('hh_name',myName); page='home'; solo(); drawComputer(); say('Hello '+myName);
 }
-$('host').onclick=async()=>{ if(!await setIdentity()) return; const code=cleanCode($('room').value)||Math.random().toString(36).slice(2,7); $('room').value=code; hostRoom(code); };
-$('join').onclick=async()=>{ if(!await setIdentity()) return; const code=cleanCode($('room').value); if(!code) return say('Type a room code'); joinRoom(code); };
+async function enterKey(v){
+  myKey=v.trim(); if(await refreshOwner()){ store.set('hh_key',myKey); store.set('hh_name',myName); page='home'; solo(); say('Owner account saved on this headset'); }
+  else { myName=store.get('hh_name','ape'); await refreshOwner(); page='home'; say('Wrong password'); }
+  drawComputer();
+}
 function leave(id){ if(!players[id]) return; persist(); delete players[id]; delete clients[id]; for(const o of ores) if(o.by===id) o.by=null; }
 function reject(c,why){c.send({t:'kicked',why}); setTimeout(()=>c.close(),400);}
 function onHost(c,m){
@@ -395,7 +415,7 @@ function onHost(c,m){
   }
   if(!p) return;
   if(m.t==='pose'&&vec(m.head)&&vec(m.l)&&vec(m.r)) p.pose={head:m.head,l:m.l,r:m.r,yaw:+m.yaw||0,loud:!!m.loud};
-  if(m.t==='pose'&&p.pose) p.pose.noise=!!m.noise, p.pose.pick=!!m.pick;
+  if(m.t==='pose'&&p.pose) p.pose.noise=!!m.noise, p.pose.pick=!!m.pick, p.pose.talk=Math.max(0,Math.min(1,+m.talk||0));
   if(m.t==='shop') shop(id,m.item);
   if(m.t==='color'){p.color=(m.c>>>0)%COLORS.length; persist();}
   if(m.t==='mine') mine_(id,m.ore,m.pick?3:1);
@@ -405,8 +425,9 @@ function onHost(c,m){
 }
 function shop(id,itemId){
   const p=players[id], it=ITEMS.find(i=>i.id===itemId); if(!p||!it) return;
+  if(it.admin&&!p.admin) return send(id,{t:'msg',text:'Admins only'});
   if(!p.owned.includes(it.id)){
-    if(p.coins<it.cost) return send(id,{t:'msg',text:'Need '+it.cost+' coins'});
+    if(p.coins<it.cost) return send(id,{t:'msg',text:'Need $'+it.cost.toLocaleString('en-US')});
     p.coins-=it.cost; p.owned.push(it.id);
   }
   const on=p.wear[it.slot]!==it.id; p.wear={...p.wear,[it.slot]:on?it.id:null}; persist();
@@ -468,7 +489,6 @@ function onClient(m){
 function respawn(){rig.position.set(Math.random()*2-1,0,SPAWN[2]); vel.set(0,0,0); if(held!==null){ if(isHost) release('host'); else conn.send({t:'drop'}); held=null; }}
 rig.position.set(0,0,28);
 let drop_=0, calibrated=false; const HEAD=.27; // your virtual head height: the floor is at your neck
-const ARM=.35; // how far below your head your hands reach, so they don't prop you up
 
 /* ---------- controllers and movement ---------- */
 const hands=[0,1].map(i=>{const grip=renderer.xr.getControllerGrip(i), ray=renderer.xr.getController(i);
@@ -504,7 +524,12 @@ function climb(dt){
     if(!h.side) continue;
     rig.updateMatrixWorld(true); h.grip.getWorldPosition(tmp);
     fix.copy(tmp);
-    if(collide(fix,.09)){
+    let hit=collide(fix,.09);
+    h.still=h.was.distanceTo(h.grip.position)<dt*.3?(h.still||0)+dt:0;
+    if(hit&&fix.y<.13&&fix.y>tmp.y+1e-4){ // the ground only pushes back when you swing down onto it, so arms can hang
+      const swung=h.prevY>=.09&&tmp.y<h.prevY; if((!h.touch&&!swung)||h.still>.25) hit=false; }
+    h.prevY=tmp.y;
+    if(hit){
       if(h.touch) fix.copy(h.last); else { h.pad?.hapticActuators?.[0]?.pulse(.3,30); if(h.was.distanceTo(h.grip.position)>dt*1.1) noiseUntil=performance.now()+600; }
       push.add(fix).sub(tmp); n++; h.touch=true; h.last.copy(fix);
     } else h.touch=false;
@@ -525,15 +550,38 @@ camera.rotation.order='YXZ';
 renderer.domElement.addEventListener('pointermove',e=>{if(e.buttons&&!renderer.xr.isPresenting){camera.rotation.y-=e.movementX*.004;camera.rotation.x-=e.movementY*.004;}});
 
 /* ---------- shop, mirror, computer ---------- */
+const places=[];
+for(let i=0;i<8;i++) places.push([-8.8,37+i*1.6,-Math.PI/2]);
+for(let i=0;i<8;i++) places.push([8.8,37+i*1.6,Math.PI/2]);
+for(let i=0;i<6;i++) places.push([-5.5+i*2.2,48.8,Math.PI]);
 const shopSpots=ITEMS.map((it,i)=>{
-  const x=-6.5, z=25.4+i*1.25;
+  const [x,z,face]=it.admin?[0,-33.5,Math.PI]:places[i];
   part(box(.5,.3,.5),mat(0xd8b46a),x,.15,z,scene); solids.push([x-.25,0,z-.25,x+.25,.3,z+.25]);
-  const button=part(ball(.11),glow(0xff4f6d),x+.12,.4,z,scene);
-  const show=cosmetic(it.id); show.scale.setScalar(1.6); show.position.set(x-.05,it.slot==='face'?.85:.55,z); show.rotation.y=-Math.PI/2; scene.add(show);
-  sign(it.name+' '+(it.cost||'FREE'),'#fff',x,1.15,z).scale.set(.9,.22,1);
-  scene.add(signs.at(-1));
+  const inX=Math.sin(face+Math.PI)*.18, inZ=Math.cos(face+Math.PI)*.18; // toward the middle of the room
+  const button=part(ball(.09),glow(0xff4f6d),x+inX,.4,z+inZ,scene);
+  const show=cosmetic(it.id); show.scale.setScalar(1.4); show.position.set(x,it.slot==='face'?.85:it.slot==='hat'?.55:.45,z); show.rotation.y=face; scene.add(show);
+  const tag=sign(it.name+' '+(it.cost?'$'+it.cost.toLocaleString('en-US'):'FREE'),'#fff',x,1.3,z); tag.scale.set(1.2,.3,1); scene.add(tag);
   return {it,pos:button.position};
 });
+// my cosmetics board, beside the computer and mirror
+const bc=document.createElement('canvas'); bc.width=640; bc.height=512; const bg_=bc.getContext('2d'); const boardTex=new THREE.CanvasTexture(bc);
+const board=new THREE.Mesh(new THREE.PlaneGeometry(2.2,1.76),new THREE.MeshBasicMaterial({map:boardTex,fog:false}));
+board.position.set(9.6,1,31.6); board.rotation.y=-Math.PI/2; scene.add(board);
+let boardKey='';
+function drawBoard(){
+  const me=players[myId], owned=me?.owned||[], k=JSON.stringify([owned,me?.wear]); if(k===boardKey) return; boardKey=k;
+  bg_.fillStyle='#10182c'; bg_.fillRect(0,0,640,512); bg_.textAlign='center'; bg_.fillStyle='#8ff0ff'; bg_.font='bold 28px sans-serif'; bg_.fillText('TAP TO WEAR OR TAKE OFF',320,34);
+  owned.map(id=>ITEMS.find(i=>i.id===id)).filter(Boolean).slice(0,24).forEach((it,n)=>{const x=8+(n%4)*158,y=50+Math.floor(n/4)*76;
+    bg_.fillStyle=me.wear?.[it.slot]===it.id?'#2f8a55':'#2b3550'; bg_.fillRect(x,y,150,68); bg_.fillStyle='#fff'; bg_.font='bold 20px sans-serif';
+    bg_.fillText(it.name,x+75,y+30,142); bg_.font='16px sans-serif'; bg_.fillText(it.slot.toUpperCase(),x+75,y+54);});
+  boardTex.needsUpdate=true;
+}
+function pressBoard(u,v){
+  const now=performance.now(); if(now<touchCool) return;
+  const x=u*640,y=(1-v)*512; if(y<50) return; const n=Math.floor((y-50)/76)*4+Math.min(3,Math.floor((x-8)/158));
+  const id=players[myId]?.owned?.[n]; if(!id) return; touchCool=now+400; wearItem(id);
+}
+const wearItem=id=>{ if(isHost) shop('host',id); else conn?.send({t:'shop',item:id}); buzz(.4,30); };
 // mirror: a framed window showing a flipped copy of you (much cheaper than a real reflection)
 const MX=5, MZ=28;
 for(const [y,z,h,d] of [[2.2,MZ,.12,2.9],[.06,MZ,.12,2.9],[1.13,MZ-1.4,2.2,.12],[1.13,MZ+1.4,2.2,.12]]) part(box(.14,h,d),mat(0xffc928),MX,y,z,scene);
@@ -556,15 +604,15 @@ function key(label,x,y,w,h,fn,color='#2b4a7a'){
 function drawComputer(){
   compKeys=[]; cg.fillStyle='#0c1424'; cg.fillRect(0,0,512,384); cg.textAlign='center'; cg.font='bold 28px sans-serif'; cg.fillStyle='#8ff0ff';
   if(page==='home'){ cg.fillText('HOLLOW-OS',256,40);
-    key('Leave code / play alone',56,56,400,56,()=>solo(),'#8a2f45');
-    key('Join a new code',56,120,400,56,()=>{page='code'; typed='';});
-    key('Pick a color',56,184,400,56,()=>{page='color';});
-    key('Turning: '+turnMode.toUpperCase(),56,248,400,56,()=>{turnMode=TURNS[(TURNS.indexOf(turnMode)+1)%3]; store.set('hh_turn',turnMode);},'#5a3f8a');
-    key('Arachnophobia mode: '+(arachno?'ON':'OFF'),56,312,400,56,()=>setArachno(!arachno),'#5a3f8a');
-  } else if(page==='code'){ cg.fillText('CODE: '+typed+'_',256,38);
+    cg.fillStyle='#fff'; cg.font='20px sans-serif'; cg.fillText(myName+'   '+(roomCode?'ROOM: '+roomCode:'Playing alone'),256,66);
+    key('Play alone',24,80,226,66,()=>solo(),'#8a2f45'); key('Create room',262,80,226,66,()=>createRoom(),'#2f8a55');
+    key('Join a code',24,156,226,66,()=>{page='code'; typed='';}); key('Change name',262,156,226,66,()=>{page='name'; typed='';});
+    key('Pick a color',24,232,226,66,()=>{page='color';}); key('Turning: '+turnMode.toUpperCase(),262,232,226,66,()=>{turnMode=TURNS[(TURNS.indexOf(turnMode)+1)%3]; store.set('hh_turn',turnMode);},'#5a3f8a');
+    key('Arachnophobia: '+(arachno?'ON':'OFF'),24,308,464,66,()=>setArachno(!arachno),'#5a3f8a');
+  } else if(page!=='color'){ cg.fillText({code:'CODE: ',name:'NAME: ',key:'PASSWORD: '}[page]+(page==='key'?'*'.repeat(typed.length):typed)+'_',256,38);
     [...'abcdefghijklmnopqrstuvwxyz0123456789'].forEach((c,i)=>key(c.toUpperCase(),4+(i%9)*56,56+Math.floor(i/9)*64,52,58,()=>{if(typed.length<12) typed+=c;}));
     key('Back',4,320,120,58,()=>{page='home';},'#555'); key('Delete',196,320,120,58,()=>{typed=typed.slice(0,-1);},'#555');
-    key('Join',388,320,120,58,()=>{if(typed){page='home'; joinRoom(typed);}},'#2f8a55');
+    key('OK',388,320,120,58,()=>{ if(!typed) return; if(page==='code'){page='home'; joinRoom(typed);} else if(page==='name') setName(typed); else enterKey(typed); },'#2f8a55');
   } else { cg.fillText('PICK A COLOR',256,40);
     COLORS.forEach((c,i)=>key(i===myColor?'✓':'',16+(i%5)*98,70+Math.floor(i/5)*110,88,95,()=>setColor(i),'#'+c.toString(16).padStart(6,'0')));
     key('Back',196,310,120,60,()=>{page='home';},'#555');
@@ -578,9 +626,8 @@ function pressAt(u,v){
   touchCool=now+350; k.fn(); drawComputer(); buzz(.4,30);
 }
 function clickComputer(ray){
-  if(!started) return;
   ray.updateMatrixWorld(true); rc.ray.origin.setFromMatrixPosition(ray.matrixWorld); rc.ray.direction.set(0,0,-1).transformDirection(ray.matrixWorld);
-  const hit=rc.intersectObject(comp)[0]; if(hit&&hit.distance<4) pressAt(hit.uv.x,hit.uv.y);
+  const hit=rc.intersectObjects([comp,board])[0]; if(hit&&hit.distance<5) (hit.object===comp?pressAt:pressBoard)(hit.uv.x,hit.uv.y);
 }
 const local=new THREE.Vector3();
 function lobbyTouch(){
@@ -590,6 +637,10 @@ function lobbyTouch(){
     const onScreen=Math.abs(local.z)<.08&&Math.abs(local.x)<.8&&Math.abs(local.y)<.6;
     if(onScreen&&!h.prev.screen) pressAt(local.x/1.6+.5,local.y/1.2+.5);
     h.prev.screen=onScreen;
+    board.updateMatrixWorld(true); local.copy(h.wp); board.worldToLocal(local);
+    const onBoard=Math.abs(local.z)<.08&&Math.abs(local.x)<1.1&&Math.abs(local.y)<.88;
+    if(onBoard&&!h.prev.board) pressBoard(local.x/2.2+.5,local.y/1.76+.5);
+    h.prev.board=onBoard;
     const spot=shopSpots.find(s=>h.wp.distanceTo(s.pos)<.2);
     if(spot&&h.prev.spot!==spot.it.id){ if(isHost) shop('host',spot.it.id); else conn?.send({t:'shop',item:spot.it.id}); buzz(.4,40); }
     h.prev.spot=spot?.it.id;
@@ -606,6 +657,13 @@ function joystickTurn(dt){
   if(!a) return;
   rig.updateMatrixWorld(true); camera.getWorldPosition(before); rig.rotation.y+=a; rig.updateMatrixWorld(true); camera.getWorldPosition(after);
   rig.position.add(before.sub(after)); vel.applyAxisAngle(UP,a); // turn around your head, not the middle of the room
+}
+function stickWalk(dt){ // left stick walks; push it all the way to run
+  const a=hands.find(h=>h.side==='left')?.pad?.axes; if(!a||frozen) return;
+  const x=a[2]||0, y=a[3]||0, len=Math.hypot(x,y); if(len<.2) return;
+  camera.getWorldDirection(fwd); fwd.y=0; fwd.normalize();
+  const v=(len>.9?4.5:2.8)*speed*dt;
+  rig.position.x+=(-fwd.z*x-fwd.x*y)*v; rig.position.z+=(fwd.x*x-fwd.z*y)*v;
 }
 /* ---------- owner platforms ---------- */
 let platformsOn=false, dupeOn=false;
@@ -655,7 +713,8 @@ const bagDo=what=>{ if(isHost) bagAction('host',what); else conn?.send({t:'bag',
 function moveDoors(dt){
   const near=[...Object.values(players).map(p=>p.pose&&{x:p.pose.head[0],z:p.pose.head[2]}).filter(Boolean),monster.position,dog.position,spider.position,headW];
   for(const d of doors){
-    const want=near.some(n=>Math.hypot(n.x-d.x,n.z-d.z)<2.8)?1:0;
+    const mine2=!!players[myId]?.admin, close=n=>Math.hypot(n.x-d.x,n.z-d.z)<2.8;
+    const want=d.admin?(mine2&&[headW,...Object.values(players).filter(p=>p.admin&&p.pose).map(p=>({x:p.pose.head[0],z:p.pose.head[2]}))].some(close)?1:0):near.some(close)?1:0;
     d.open+=Math.max(-dt*3,Math.min(dt*3,want-d.open));
     for(const l of d.leaves) l.pivot.rotation.y=d.open*1.55*l.side*(d.alongZ?-1:1);
     const i=solids.indexOf(d.solid), shut=d.open<.3;
@@ -663,18 +722,22 @@ function moveDoors(dt){
   }
 }
 
+renderer.domElement.addEventListener('pointerdown',e=>{ if(renderer.xr.isPresenting) return;
+  rc.setFromCamera({x:e.clientX/innerWidth*2-1,y:1-e.clientY/innerHeight*2},camera);
+  const hit=rc.intersectObjects([comp,board])[0]; if(hit&&hit.distance<6) (hit.object===comp?pressAt:pressBoard)(hit.uv.x,hit.uv.y); });
+
 /* ---------- admin panel (owner only) ---------- */
-const pc=document.createElement('canvas'); pc.width=512; pc.height=780; const pg=pc.getContext('2d');
+const pc=document.createElement('canvas'); pc.width=512; pc.height=855; const pg=pc.getContext('2d');
 const panelTex=new THREE.CanvasTexture(pc);
-const panel=new THREE.Mesh(new THREE.PlaneGeometry(.64,.975),new THREE.MeshBasicMaterial({map:panelTex,depthTest:false,fog:false}));
+const panel=new THREE.Mesh(new THREE.PlaneGeometry(.64,1.069),new THREE.MeshBasicMaterial({map:panelTex,depthTest:false,fog:false}));
 panel.renderOrder=10; panel.visible=false; scene.add(panel);
 let target=0, armed=null, menu='main';
 const list=()=>menu==='ores'?[...ORE_NAMES,'Back']:BUTTONS;
 const ids=()=>Object.keys(players);
 const sel=()=>ids()[target%ids().length];
-const BUTTONS=['Next player','Kick','Ban','Unban all','+1 level','+$1000','Dupe (B)','Ores','Platforms','Bring to me','Send to base','Freeze / unfreeze','God mode','Super speed','Stop monsters','Remove money','Remove levels','Close'];
+const BUTTONS=['Next player','Kick','Ban','Unban all','+1 level','+$1000','Dupe (B)','Ores','Platforms','Admin on/off','Bring to me','Send to base','Freeze / unfreeze','God mode','Super speed','Stop monsters','Remove money','Remove levels','Close'];
 function drawPanel(){
-  pg.fillStyle='#111726'; pg.fillRect(0,0,512,780);
+  pg.fillStyle='#111726'; pg.fillRect(0,0,512,855);
   const p=players[sel()]; pg.textAlign='center';
   pg.fillStyle='#ffb637'; pg.font='bold 34px sans-serif'; pg.fillText('OWNER PANEL',256,40);
   pg.fillStyle='#fff'; pg.font='24px sans-serif'; if(p) pg.fillText(`${p.name}  Lv ${p.lvl}  $${p.coins}`,256,80,490);
@@ -695,7 +758,7 @@ function clickPanel(ray){
   if(!panel.visible||!isOwner) return;
   ray.updateMatrixWorld(true); rc.ray.origin.setFromMatrixPosition(ray.matrixWorld); rc.ray.direction.set(0,0,-1).transformDirection(ray.matrixWorld);
   const hit=rc.intersectObject(panel)[0]; if(!hit) return;
-  const x=hit.uv.x*512,y=(1-hit.uv.y)*780; if(y<100) return;
+  const x=hit.uv.x*512,y=(1-hit.uv.y)*855; if(y<100) return;
   const b=list()[Math.floor((y-100)/75)*2+(x>256?1:0)]; if(b) admin(b);
 }
 function admin(b){
@@ -705,6 +768,8 @@ function admin(b){
   if(b==='Back'){menu='main'; return drawPanel();}
   if(ORE_NAMES.includes(b)){summon(ORE_NAMES.indexOf(b)); return;}
   if(b==='Dupe (B)'){dupeOn=!dupeOn; say(dupeOn?'Press B to dupe':'Dupe off');}
+  if(b==='Admin on/off'&&id!=='host'){p.admin=!p.admin; const i=admins.indexOf(p.dev); if(p.admin&&i<0) admins.push(p.dev); if(!p.admin){if(i>=0) admins.splice(i,1); p.owned=p.owned.filter(x=>x!=='admin'); p.wear={...p.wear,badge:null};}
+    store.set('hh_admins',admins); persist(); say(p.name+(p.admin?' is an admin':' is not an admin'));}
   if(b==='Platforms'){platformsOn=!platformsOn; say(platformsOn?'Hold grip for a platform':'Platforms off');}
   if(['Kick','Ban','Unban all','Remove money','Remove levels'].includes(b)&&armed!==b){armed=b; return drawPanel();}
   armed=null;
@@ -777,7 +842,7 @@ function footsteps(){
 let toastSprite=null,toastUntil=0;
 function toast(t){ if(toastSprite) camera.remove(toastSprite), toastSprite.material.map.dispose(), toastSprite.material.dispose();
   toastSprite=textSprite(t,'#fff'); toastSprite.scale.set(.6,.15,1); toastSprite.position.set(0,-.22,-1); camera.add(toastSprite); toastUntil=performance.now()+2500; }
-let noiseUntil=0;
+let noiseUntil=0, talk=0;
 let audio=null,analyser=null,samples=null,beat=0;
 async function startAudio(){
   if(audio) return; audio=new AudioContext();
@@ -797,7 +862,7 @@ function heartbeat(now){
 // 1 m walkability grid so monsters use doorways instead of walking through walls
 const GX=-35, GZ=-35, GW=100, GH=70, open_=new Uint8Array(GW*GH);
 for(let j=0;j<GH;j++) for(let i=0;i<GW;i++){const x=GX+i+.5,z=GZ+j+.5;
-  open_[j*GW+i]=!inBase(x,z-1)&&!(x>35&&Math.abs(z)>17.5)&&!solids.some(b=>b[4]>1.2&&b[1]<2&&x>b[0]-.4&&x<b[3]+.4&&z>b[2]-.4&&z<b[5]+.4)?1:0;}
+  open_[j*GW+i]=!inBase(x,z-1)&&!(Math.abs(x)<5&&z<-30.5)&&!(x>35&&Math.abs(z)>17.5)&&!solids.some(b=>b[4]>1.2&&b[1]<2&&x>b[0]-.4&&x<b[3]+.4&&z>b[2]-.4&&z<b[5]+.4)?1:0;}
 function cell(x,z){
   const i=Math.max(0,Math.min(GW-1,Math.floor(x-GX))), j=Math.max(0,Math.min(GH-1,Math.floor(z-GZ)));
   for(let r=0;r<8;r++) for(let a=-r;a<=r;a++) for(let b=-r;b<=r;b++){const u=i+a,v=j+b; if(u>=0&&v>=0&&u<GW&&v<GH&&open_[v*GW+u]) return v*GW+u;}
@@ -867,19 +932,29 @@ function simulate(dt,now){
 
 /* ---------- drawing other players and ores ---------- */
 const avatars=new Map();
+function nameplate(name){
+  const c=document.createElement('canvas'); c.width=256; c.height=72; const g=c.getContext('2d');
+  g.fillStyle='#f4f4f4'; g.fillRect(0,0,256,72); g.fillStyle='#c62f45'; g.fillRect(0,0,256,12); g.fillStyle='#111'; g.font='bold 38px sans-serif'; g.textAlign='center'; g.fillText(name,128,56,244);
+  const m=new THREE.Mesh(new THREE.PlaneGeometry(.26,.073),new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(c)}));
+  m.position.set(0,.14,-.262); m.rotation.y=Math.PI; return m;
+}
+function label_(a,p,at){
+  const key=p.name+p.lvl+p.owner+p.admin;
+  if(a.key!==key){a.key=key; a.tags.forEach(t=>{a.g.remove(t); drop(t);}); if(a.plate){a.body.remove(a.plate); a.plate.material.map.dispose(); a.plate.material.dispose(); a.plate.geometry.dispose();}
+    a.plate=nameplate(p.name); a.body.add(a.plate);
+    a.tags=[textSprite(`${p.name} [${p.lvl}]`,'#fff')]; if(p.owner) a.tags.push(textSprite('OWNER','#ffd23f')); else if(p.admin) a.tags.push(textSprite('ADMIN','#ff7a7a')); a.g.add(...a.tags);}
+  a.tags.forEach((t,i)=>t.position.set(at[0],at[1]+.6+i*.22,at[2]));
+}
 function sync(now){
   for(const [id,a] of avatars) if(!players[id]||id===myId){scene.remove(a.g); a.tags.forEach(drop); avatars.delete(id);}
   for(const [id,p] of Object.entries(players)){
     if(id===myId||!p.pose) continue;
     let a=avatars.get(id); if(!a) avatars.set(id,a=ape());
     dress(a,p.color,p.wear);
-    const key=p.name+p.lvl+p.owner;
-    if(a.key!==key){a.key=key; a.tags.forEach(s=>{a.g.remove(s); drop(s);}); a.tags=[textSprite(`${p.name} [${p.lvl}]`,'#fff')];
-      if(p.owner) a.tags.push(textSprite('OWNER','#ffd23f')); a.g.add(...a.tags);}
     const q=a.smooth||(a.smooth={head:[...p.pose.head],l:[...p.pose.l],r:[...p.pose.r]});
     for(const k of ['head','l','r']) for(let i=0;i<3;i++) q[k][i]+=(p.pose[k][i]-q[k][i])*(Math.abs(p.pose[k][i]-q[k][i])>3?1:.35);
     pose(a,q.head,p.pose.yaw,q.l,q.r,now); a.axe.visible=!!p.pose.pick; a.axe.rotation.y=p.pose.yaw;
-    const [x,y,z]=q.head; a.tags.forEach((s,i)=>s.position.set(x,y+.6+i*.22,z));
+    label_(a,p,q.head); a.mouth.scale.y=.3+(p.pose.talk||0)*1.7;
   }
   const live=new Set();
   for(const o of ores){live.add(o.id); let m=oreMeshes.get(o.id); if(!m){m=itemMesh(o); scene.add(m); oreMeshes.set(o.id,m);}
@@ -890,14 +965,18 @@ function sync(now){
 
 /* ---------- main loop ---------- */
 let cosKey='';
+myName=clean(store.get('hh_name','ape'+Math.floor(Math.random()*900+100)));
+refreshOwner().then(()=>{ store.set('hh_name',myName); solo(); });
+requestAnimationFrame(()=>requestAnimationFrame(()=>$('bar').style.width='100%'));
+setTimeout(()=>{$('ui').classList.add('done'); toast('Press Enter VR. Rooms are on the computer.');},2200);
 const clock=new THREE.Clock(); let netTimer=0,hud=null,hudKey='';
 renderer.setAnimationLoop(now=>{
   const dt=Math.min(clock.getDelta(),.05); now=performance.now();
-  if(analyser){analyser.getByteTimeDomainData(samples); let m=0; for(const v of samples) m=Math.max(m,Math.abs(v-128)); loud=m>35?now+800:loud;}
-  if(renderer.xr.isPresenting&&!calibrated&&camera.position.y>.3){drop_=camera.position.y-HEAD; rig.position.y=-drop_; calibrated=true;}
+  if(analyser){analyser.getByteTimeDomainData(samples); let m=0; for(const v of samples) m=Math.max(m,Math.abs(v-128)); loud=m>35?now+800:loud; talk=Math.max(0,Math.min(1,(m-7)/35));}
+  if(renderer.xr.isPresenting&&camera.position.y>.3){ // same floor height whether you stand or sit
+    const d=camera.position.y-HEAD, step=calibrated?(d-drop_)*Math.min(1,dt*5):d-drop_; drop_+=step; rig.position.y-=step; calibrated=true; }
   if(renderer.xr.isPresenting){
-    for(const h of hands) for(const o of [h.grip,h.ray]){const rel=o.position.y-camera.position.y; if(rel<0){o.position.y=camera.position.y+rel*ARM; o.matrix.setPosition(o.position); o.matrixWorldNeedsUpdate=true;}}
-    joystickTurn(dt); platforms(); climb(dt); if(started) lobbyTouch();}
+    joystickTurn(dt); stickWalk(dt); platforms(); climb(dt); if(started) lobbyTouch();}
   else if(!frozen){const f=(keys.KeyS?1:0)-(keys.KeyW?1:0), s=(keys.KeyD?1:0)-(keys.KeyA?1:0), a=camera.rotation.y;
     rig.position.x+=(Math.sin(a)*f+Math.cos(a)*s)*4*speed*dt; rig.position.z+=(Math.cos(a)*f-Math.sin(a)*s)*4*speed*dt;}
   rig.updateMatrixWorld(true); camera.getWorldPosition(headW);
@@ -944,11 +1023,11 @@ renderer.setAnimationLoop(now=>{
     netTimer+=dt;
     const pos=side=>{const h=hands.find(h=>h.side===side); return h?h.grip.getWorldPosition(new THREE.Vector3()).toArray():[headW.x,headW.y-.5,headW.z];};
     const e=new THREE.Euler().setFromQuaternion(camera.getWorldQuaternion(new THREE.Quaternion()),'YXZ');
-    const pose_={head:headW.toArray(),l:pos('left'),r:pos('right'),yaw:e.y,loud:now<loud,noise:now<noiseUntil,pick:pickOut,plats:hands.map(h=>h.plat?h.plat.at:null)};
+    const pose_={head:headW.toArray(),l:pos('left'),r:pos('right'),yaw:e.y,loud:now<loud,noise:now<noiseUntil,pick:pickOut,talk,plats:hands.map(h=>h.plat?h.plat.at:null)};
     if(isHost){players.host.pose=pose_; simulate(dt,now);}
     if(netTimer>1/20){netTimer=0;
       if(isHost){
-        const pub={}; for(const [id,p] of Object.entries(players)) pub[id]={name:p.name,owner:p.owner,lvl:p.lvl,coins:p.coins,color:p.color,wear:p.wear,owned:p.owned,bag:p.bag.length,pose:p.pose}; // no device ids
+        const pub={}; for(const [id,p] of Object.entries(players)) pub[id]={name:p.name,owner:p.owner,admin:p.admin,lvl:p.lvl,coins:p.coins,color:p.color,wear:p.wear,owned:p.owned,bag:p.bag.length,pose:p.pose}; // no device ids
         for(const c of Object.values(clients)) if(c.open) c.send({t:'state',players:pub,ores,mon:[[monster.position.x,monster.position.z,monster.rotation.y,hunting],[dog.position.x,dog.position.z,dog.rotation.y,dogHunt],[spider.position.x,spider.position.z,0,spiderHunt,spider.position.y,spider.quaternion.toArray()]]});
       } else if(conn?.open) conn.send({t:'pose',...pose_});
     }
@@ -959,7 +1038,8 @@ renderer.setAnimationLoop(now=>{
     const look=me_();
     if(look){ for(const [a,m] of [[mine,false],[twin,true]]){ dress(a,look.color,look.wear);
         pose(a,m?flip(pose_.head):pose_.head,m?-pose_.yaw:pose_.yaw,m?flip(pose_.r):pose_.l,m?flip(pose_.l):pose_.r,now); } }
-    mine.g.visible=!!look; twin.g.visible=!!look&&Math.abs(headW.z-MZ)<1.4&&headW.x<MX&&headW.x>MX-2.9;
+    mine.g.visible=!!look; if(look){ label_(twin,look,flip(pose_.head)); twin.mouth.scale.y=.3+talk*1.7; drawBoard(); }
+    twin.g.visible=!!look&&Math.abs(headW.z-MZ)<1.4&&headW.x<MX&&headW.x>MX-2.9;
     const me=players[myId];
     const bagN=me?(Array.isArray(me.bag)?me.bag.length:me.bag||0):0;
     if(me&&hudKey!==me.lvl+':'+me.coins+':'+bagN){hudKey=me.lvl+':'+me.coins+':'+bagN; if(hud){camera.remove(hud); hud.material.map.dispose(); hud.material.dispose();}
