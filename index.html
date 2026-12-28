@@ -108,8 +108,8 @@ const ITEMS=[I('party','Party Hat',0,'hat'),I('beanie','Beanie',8000,'hat'),I('f
   I('threed','3D Glasses',28000,'face'),I('beard','Big Beard',48000,'face'),I('mask','Ninja Mask',58000,'face'),I('visor','Laser Visor',110000,'face'),
   I('bowtie','Bow Tie',7000,'body'),I('tie','Neck Tie',11000,'body'),I('scarf','Scarf',18000,'body'),I('medal','Gold Medal',42000,'body'),I('tutu','Tutu',52000,'body'),I('chain','Gold Chain',100000,'body'),
   I('cape','Hero Cape',120000,'body'),I('wings','Angel Wings',200000,'body'),I('jetpack','Jetpack Prop',175000,'body'),
-  {...I('admin','Admin Badge',0,'badge'),admin:true},{...I('parkmaster','Parkour Master',0,'tag'),earned:true}];
-const SLOTS=['hat','face','body','badge','tag'];
+  {...I('admin','Admin Badge',0,'badge'),admin:true},{...I('bonk','Bonk Hammer',0,'tool'),admin:true},{...I('parkmaster','Parkour Master',0,'tag'),earned:true}];
+const SLOTS=['hat','face','body','badge','tag','tool'];
 function baseCosmetic(id){
   const g=new THREE.Group(), black=mat(0x17171c), gold=mat(0xffc928);
   if(id==='party'){part(new THREE.ConeGeometry(.1,.25,10),mat(0xff4fa3),0,.29,0,g); part(ball(.035),gold,0,.43,0,g);}
@@ -163,6 +163,7 @@ function cosmetic(id){
   if(id==='tutu') part(new THREE.ConeGeometry(.4,.14,18,1,true),new THREE.MeshLambertMaterial({color:0xff8fd0,side:THREE.DoubleSide}),0,.08,0,g);
   if(id==='wings') for(const x of [-1,1]) for(let i=0;i<4;i++) blob(white,.2-i*.025,.05,.02,x*(.3+i*.09),.3-i*.05,.3,g).rotation.z=x*(.5-i*.2);
   if(id==='jetpack') for(const x of [-.09,.09]){part(cyl(.065,.065,.3),steel,x,.2,.36,g); part(new THREE.ConeGeometry(.05,.11,8),glow(0xff8a20),x,0,.36,g).rotation.x=Math.PI;}
+  if(id==='bonk'){const h=hammer(); h.scale.setScalar(.6); h.position.z=.2; g.add(h);}
   if(id==='parkmaster'){const t=textSprite('PARKOUR MASTER','#5ff5e0'); t.position.set(0,.66,0); g.add(t);}
   return g;
 }
@@ -216,7 +217,7 @@ function dress(a,color,wear,legs,now){
   a.jelly.forEach((l,s)=>l.forEach((o,i)=>{o.visible=!!legs; o.position.x=(s?1:-1)*.11+Math.sin(now*.006+i*.9+s*2)*.035*i; o.position.z=Math.cos(now*.005+i*.8+s)*.03*i;}));
   const look=SLOTS.map(k=>wear?.[k]||'').join('|'); if(a.look===look) return; a.look=look;
   for(const h of [a.head,a.body]) for(const c of [...h.children]) if(c.userData.cos) h.remove(c);
-  for(const slot of SLOTS){const id=wear?.[slot]; if(!id) continue; const c=cosmetic(id); c.userData.cos=true; (slot==='body'||slot==='badge'?a.body:a.head).add(c);}
+  for(const slot of SLOTS){const id=wear?.[slot]; if(!id||slot==='tool') continue; const c=cosmetic(id); c.userData.cos=true; (slot==='body'||slot==='badge'?a.body:a.head).add(c);}
 }
 
 /* ---------- monsters (each call builds a new one) ---------- */
@@ -266,7 +267,7 @@ function spiderModel(){
 }
 const MAKE={stalker,crawler,spider:spiderModel};
 /* ---------- map building (scenery is merged per material so it draws cheaply) ---------- */
-let group=null, batches=new Map(), doors=[], buttons=[], veinSpots=[], floorY=0, ceilY=5, spawnHammer=null;
+let group=null, batches=new Map(), doors=[], buttons=[], veinSpots=[], floorY=0, ceilY=5;
 function fixedMesh(geo,material,x,y,z){geo.translate(x,y,z); const g=geo.index?geo.toNonIndexed():geo; if(!batches.has(material)) batches.set(material,[]); batches.get(material).push(g);}
 function deco(x,y,z,w,h,d,c){fixedMesh(box(w,h,d),typeof c==='number'?mat(c):c,x,y,z);}
 function block(x,y,z,w,h,d,c,tile){
@@ -419,7 +420,7 @@ function buildSchool(){
   block(0,-.5,-102.5,14,1,13,0x8d8578); block(0,5.25,-102.5,14,.5,13,0xcfc8ba); block(-6.5,2.5,-102.5,1,5,13,brick,true); block(6.5,2.5,-102.5,1,5,13,brick,true); block(0,2.5,-108.5,14,5,1,brick,true);
   deco(0,.01,-102,9,.02,9,0x6a2038); for(const x of [-5.9,5.9]) deco(x,2,-102,.1,3,.2,glow(0xffd23f)); for(const x of [-3,3]) deco(x,4.97,-102,2,.05,.7,glow(0xfff4cc)); plant(-5,-107); plant(5,-107); bench(-4,-98,2);
   stand(ITEMS.find(i=>i.id==='admin'),-3,-105,Math.PI,group);
-  block(2.5,.2,-104,1,.4,1,0x555a66); const h=hammer(); h.position.set(2.5,.75,-104.4); h.rotation.x=.4; group.add(h); spawnHammer={mesh:h,pos:new THREE.Vector3(2.5,.65,-104)}; sign('THE BONK HAMMER','#ffd23f',2.5,1.7,-104);
+  addSolid([2.25,0,-104.25,2.75,.3,-103.75]); stand(ITEMS.find(i=>i.id==='bonk'),2.5,-104,Math.PI,group);
   // ore price board
   const board=panelMesh(5,2.5,g=>{g.fillStyle='#12101a'; g.fillRect(0,0,1024,512); g.textAlign='center'; g.font='bold 56px sans-serif'; g.fillStyle='#fff'; g.fillText('ORE PRICES',512,60); g.font='bold 30px sans-serif';
     ORE_CSS.forEach((c,i)=>{g.fillStyle=c; g.fillText(ORE_NAMES[i],230+i*140,125);}); SIZE_NAMES.forEach((n,j)=>{const y=200+j*75; g.fillStyle='#fff'; g.fillText(n,85,y); ORE_CSS.forEach((c,i)=>{g.fillStyle=c; g.fillText('$'+(VALUE[i]*MULT[j]).toLocaleString('en-US'),230+i*140,y);});});},1024,512);
@@ -482,7 +483,7 @@ function loadMap(m){
   if(worldGroup){scene.remove(worldGroup); worldGroup.traverse(o=>{o.geometry&&o.geometry!==orbGeo&&o.geometry.dispose?.();});}
   worldGroup=new THREE.Group(); scene.add(worldGroup); group=worldGroup;
   allSolids=allSolids.slice(0,lobbySolids); hash.clear(); allSolids.forEach(bucket); dyn.length=0;
-  buttons.length=lobbyButtons; shopSpots.length=lobbySpots; doors=[]; veinSpots=[]; spawnHammer=null; checkpoint=null; hammerHand=-1; seed=7; floorY=0; ceilY=5;
+  buttons.length=lobbyButtons; shopSpots.length=lobbySpots; doors=[]; veinSpots=[]; checkpoint=null; hammerHand=-1; seed=7; floorY=0; ceilY=5;
   BUILD[m](); flush();
   scene.background.set(SKY[m]); scene.fog.color.set(SKY[m]);
   if(m==='school') makeGrid();
@@ -493,8 +494,20 @@ const oreGeo=mergeGeometries([[0,.06,0,.085,2,0,0],[.09,0,.02,.06,1.8,0,-.6],[-.
   .map(([x,y,z,r,h,rx,rz])=>new THREE.OctahedronGeometry(r).scale(1,h,1).rotateX(rx).rotateZ(rz).translate(x,y,z)));
 const oreMats=ORE_CSS.map(c=>new THREE.MeshPhongMaterial({color:c,emissive:new THREE.Color(c).multiplyScalar(.5),specular:0xffffff,shininess:120,flatShading:true}));
 const shineMat=new THREE.SpriteMaterial({map:canvasTex(64,64,g=>{g.fillStyle='#fff'; g.beginPath(); [[32,2],[36,28],[62,32],[36,36],[32,62],[28,36],[2,32],[28,28]].forEach(([x,y])=>g.lineTo(x,y)); g.fill();}),depthWrite:false,transparent:true});
-const RADIUS={box:.28,wood:.2,barrel:.3};
+const RADIUS={box:.28,wood:.2,barrel:.3,ape:.45,apetop:.22,apebottom:.25};
+function dummy(kind){ // the idle ape, whole or in halves (a stuffed toy: white fluff inside)
+  const g=new THREE.Group(), a=ape(), k=new THREE.Group(); g.add(k); k.add(a.g); a.g.visible=true; k.scale.setScalar(.62);
+  pose(a,{head:[0,0,0],yaw:0,l:[-.3,-.62,-.05],r:[.3,-.62,-.05],pack:-1,ham:-1},0); a.pack.visible=false;
+  dress(a,0,null,true,0); const fluff=glow(0xffffff);
+  if(kind==='apetop'){ a.jelly.forEach(l=>l.forEach(o=>o.visible=false)); a.body.scale.y=.55; a.body.position.y+=.1; k.position.y=.15;
+    for(let i=0;i<7;i++) part(ball(.06),fluff,Math.cos(i)*.12,-.47,Math.sin(i)*.1,a.g); }
+  else if(kind==='apebottom'){ a.head.visible=false; a.arms.forEach(x=>x.forEach(o=>o.visible=false)); a.hands.forEach(o=>o.visible=false); a.body.scale.y=.55; a.body.position.y-=.12; k.position.y=.5;
+    for(let i=0;i<7;i++) part(ball(.06),fluff,Math.cos(i)*.12,-.43,Math.sin(i)*.1,a.g); }
+  else k.position.y=.34;
+  return g;
+}
 function itemMesh(o){
+  if(o.kind?.startsWith('ape')) return dummy(o.kind);
   if(o.kind==='box'){const g=new THREE.Group(); part(box(.5,.5,.5),mat(0xc89a5b),0,0,0,g); for(const y of [-.18,.18]) part(box(.52,.07,.52),mat(0x8a5a36),0,y,0,g); return g;}
   if(o.kind==='wood'){const g=new THREE.Group(); part(box(1,.12,.22),mat(0xa8713f),0,0,0,g); part(box(.9,.125,.03),mat(0x7a4a24),0,0,.05,g); return g;}
   if(o.kind==='barrel'){const g=new THREE.Group(); part(cyl(.24,.24,.56),mat(0xd8323a),0,0,0,g); for(const y of [-.18,.18]) part(cyl(.255,.255,.05),mat(0x333340),0,y,0,g); const t=textSprite('TNT','#ffe14a'); t.scale.set(.5,.13,1); t.position.set(0,0,.27); g.add(t); return g;}
@@ -519,7 +532,7 @@ function vein(){ // stuck in a cave wall; rare colours live in the caverns, yell
 const myCos=()=>store.get('hh_cos',{owned:['party'],wear:{}});
 function keepCos(p,c){
   if(!c) return; const valid=id=>ITEMS.some(i=>i.id===id);
-  p.owned=[...new Set([...p.owned,...(Array.isArray(c.owned)?c.owned.filter(valid):[])])].filter(id=>p.admin||id!=='admin');
+  p.owned=[...new Set([...p.owned,...(Array.isArray(c.owned)?c.owned.filter(valid):[])])].filter(id=>p.admin||!ITEMS.find(i=>i.id===id).admin);
   if(c.wear) for(const slot of SLOTS) p.wear={...p.wear,[slot]:p.owned.includes(c.wear[slot])?c.wear[slot]:null};
 }
 function profile(dev,name,owner){const s=saves[dev]||{coins:0,xp:0,lvl:1}; return {dev,name,owner,admin:owner||admins.includes(dev),coins:s.coins,xp:s.xp,lvl:s.lvl,owned:s.owned||['party'],wear:s.wear||{},color:s.color||0,bag:s.bag||[],pose:null,form:null,choice:'stalker',out:false};}
@@ -601,12 +614,13 @@ function onHost(c,m){
   if(!p) return;
   const hand=m.hand?1:0;
   if(m.t==='pose'&&vec(m.head)&&vec(m.l)&&vec(m.r)) p.pose={head:m.head,l:m.l,r:m.r,yaw:+m.yaw||0,pitch:+m.pitch||0,roll:+m.roll||0,loud:!!m.loud,noise:!!m.noise,pick:!!m.pick,
-    talk:Math.max(0,Math.min(1,+m.talk||0)),pack:m.pack===0||m.pack===1?m.pack:-1,ham:p.admin&&(m.ham===0||m.ham===1)?m.ham:-1,hq:Array.isArray(m.hq)&&m.hq.length===4?m.hq.map(Number):null,plats:p.owner?m.plats:null};
+    talk:Math.max(0,Math.min(1,+m.talk||0)),pack:m.pack===0||m.pack===1?m.pack:-1,ham:p.wear.tool==='bonk'&&(m.ham===0||m.ham===1)?m.ham:-1,hq:Array.isArray(m.hq)&&m.hq.length===4?m.hq.map(Number):null,plats:p.owner?m.plats:null};
   if(m.t==='shop') shop(id,m.item);
   if(m.t==='color'){p.color=(m.c>>>0)%COLORS.length; persist();}
   if(m.t==='mine') mine_(id,m.ore,m.pick?3:1);
   if(m.t==='bag') bagAction(id,m.what,hand);
   if(m.t==='grab') grab(id,m.ore,hand);
+  if(m.t==='rip') rip(id,m.ore);
   if(m.t==='drop') release(id,m.p,m.v,hand);
   if(m.t==='press') press(id,String(m.id));
   if(m.t==='bonk') bonk(id,String(m.target));
@@ -619,6 +633,7 @@ function onClient(m){
   if(m.t==='freeze'){ frozen=!!m.on; say(frozen?'You were frozen':'Unfrozen'); }
   if(m.t==='knock'&&vec(m.v)){ vel.set(...m.v); rig.position.y+=.15; wasPushing=false; buzz(1,200); say('BONK!'); }
   if(m.t==='boom'&&vec(m.p)) explosion(m.p);
+  if(m.t==='rip'&&vec(m.p)) fluffBurst(m.p);
   if(m.t==='kicked'){ solo('school'); say(m.why); }
 }
 function respawn(){
@@ -643,7 +658,14 @@ function mine_(id,oreId,power=1){
   lastHit[id]=now+280; o.hp-=power; if(o.hp<=0){ const [nx,nz]=o.n||[0,0];
     o.p=[o.p[0]+nx*.25,o.p[1],o.p[2]+nz*.25]; o.v=[nx*1.5+Math.random()-.5,2,nz*1.5+Math.random()-.5]; o.last=id; send(id,{t:'msg',text:ORE_NAMES[o.type]+' ore mined!'}); }
 }
-function grab(id,oreId,hand){const o=ores.find(o=>o.id===oreId); if(o&&o.hp<=0&&!o.by&&!ores.some(x=>x.by===id&&x.hand===hand)){o.by=id; o.hand=hand;}}
+function grab(id,oreId,hand){const o=ores.find(o=>o.id===oreId); if(o?.kind?.startsWith('ape')&&!players[id]?.form) return send(id,{t:'msg',text:'Only the monster can grab the ape'}); if(o&&o.hp<=0&&!o.by&&!ores.some(x=>x.by===id&&x.hand===hand)){o.by=id; o.hand=hand;}}
+let apeAt=0;
+function rip(id,oreId){
+  const o=ores.find(o=>o.id===oreId&&o.kind==='ape'); if(!o||o.by!==id||!players[id]?.form) return;
+  ores.splice(ores.indexOf(o),1); toAll({t:'rip',p:o.p});
+  ['apetop','apebottom'].forEach((kind,i)=>{const n=newOre(o.p[0],o.p[2],0,o.p[1],0), hand=i?1-o.hand:o.hand; n.kind=kind; n.by=id; n.hand=hand; n.last=id; n.gone=performance.now()+15000; ores.push(n);});
+  apeAt=performance.now()+6000;
+}
 function release(id,p,v,hand){
   const o=ores.find(o=>o.by===id&&o.hand===hand); if(!o) return; o.by=null; o.last=id;
   if(vec(p)) o.p=[...p];
@@ -692,7 +714,7 @@ function explode(o){
   for(const other of [...ores]){const v=push(other.p,8); if(v&&other.hp<=0&&!other.by){other.v=v; if(other.kind==='barrel') setTimeout(()=>explode(other),150);}}
 }
 function bonk(id,target){
-  const p=players[id]; if(!p?.admin||!p.pose) return;
+  const p=players[id]; if(p?.wear.tool!=='bonk'||!p.pose) return;
   const from=p.pose.head;
   if(target[0]==='m'){const m=brains[+target.slice(1)]; if(!m) return; const dx=m.o.position.x-from[0], dz=m.o.position.z-from[2], d=Math.hypot(dx,dz); if(d<4){m.kb=[dx/(d||1)*11,dz/(d||1)*11]; m.heard=null; m.path=[];}}
   else if(target[0]==='o'){const o=ores.find(o=>o.id===+target.slice(1)); if(o?.kind==='barrel') explode(o); else if(o&&o.hp<=0){const dx=o.p[0]-from[0],dz=o.p[2]-from[2],d=Math.hypot(dx,dz)||1; o.v=[dx/d*8,4,dz/d*8];}}
@@ -719,6 +741,7 @@ let tagWait=0;
 const near3=(a,b,r)=>Math.hypot(a[0]-b[0],a[1]-b[1],a[2]-b[2])<r;
 function rules(now){
   const list=Object.entries(players).filter(([,p])=>p.pose);
+  if(mode==='sandbox'&&now>apeAt&&!ores.some(o=>o.kind==='ape')){const o=newOre(4,7,0,.45,0); o.kind='ape'; ores.push(o);}
   if(mode==='tag'){
     if(list.length<2){itId=null; return;}
     if(!players[itId]){itId=list[Math.floor(Math.random()*list.length)][0]; tagWait=now+3000; toAll({t:'msg',text:players[itId].name+' is it!'});}
@@ -920,11 +943,13 @@ function nearBack(p){ camera.getWorldDirection(fwd); fwd.y=0; fwd.normalize(); s
 const act=(msg,local)=>{ if(isHost) local(); else conn?.send(msg); };
 const bagDo=(what,hand)=>act({t:'bag',what,hand},()=>bagAction('host',what,hand));
 const bonked={};
+const handGap=()=>hands[0].grip.position.distanceTo(hands[1].grip.position);
 function handActions(dt,now){
   for(const h of hands){
     if(!h.pad) continue; const b=h.pad.buttons;
     if(h.side==='left'){ if(b[5]?.pressed){h.yHold+=dt; if(h.yHold>.6&&h.yHold<50){togglePanel(); h.yHold=100;}} else h.yHold=0; }
     if(!started) continue;
+    if(h.side==='right') hammerHand=players[myId]?.wear?.tool==='bonk'&&!pickOut?h.idx:-1;
     const moved=h.hitPrev?h.hitPrev.distanceTo(h.grip.position):0; (h.hitPrev||=new THREE.Vector3()).copy(h.grip.position);
     const p=h.grip.getWorldPosition(new THREE.Vector3()), swing=moved/dt;
     const v=h.lastW?p.clone().sub(h.lastW).divideScalar(dt):new THREE.Vector3(); h.lastW=p.clone(); h.vel.lerp(v,.4);
@@ -933,8 +958,9 @@ function handActions(dt,now){
       const o=ores.find(o=>o.hp>0&&Math.min(p.distanceTo(fix.set(...o.p)),axeTip.distanceTo(fix))<.2+o.size*.12);
       if(o){h.hitAt=now+300; noiseUntil=now+600; pulse(h,.9,70); act({t:'mine',ore:o.id,pick:axe},()=>mine_('host',o.id,axe?3:1));}
     }
-    if(hammerHand===h.idx&&swing>1){ h.grip.getWorldQuaternion(hq); axeTip.set(0,0,-.66).applyQuaternion(hq).add(p);
-      const hit=(key,pos,r)=>{ if(now>(bonked[key]||0)&&axeTip.distanceTo(pos)<r){bonked[key]=now+900; pulse(h,1,150); noiseUntil=now+600; act({t:'bonk',target:key},()=>bonk('host',key));} };
+    if(hammerHand===h.idx){ h.grip.getWorldQuaternion(hq); axeTip.set(0,0,-.66).applyQuaternion(hq).add(p);
+      // every new contact counts: no cooldown
+      const hit=(key,pos,r)=>{ if(axeTip.distanceTo(pos)>=r) delete bonked[key]; else if(!bonked[key]&&swing>1){bonked[key]=true; pulse(h,1,150); noiseUntil=now+600; act({t:'bonk',target:key},()=>bonk('host',key));} };
       npcs.forEach((n,i)=>n.g.visible&&hit('m'+i,fix.copy(n.g.position).setY(n.g.position.y+(n.kind==='stalker'?1.4:.7)),1.2));
       for(const [id,q] of Object.entries(players)) if(id!==myId&&q.pose) hit(id,fix.set(...q.pose.head),.6);
       for(const o of ores) if(o.hp<=0&&!o.by) hit('o'+o.id,fix.set(...o.p),.5);
@@ -946,13 +972,14 @@ function handActions(dt,now){
     }
     const grip=b[1]?.pressed;
     if(grip&&!h.prev.grip&&!(isOwner&&platformsOn)){
-      if(spawnHammer&&hammerHand<0&&players[myId]?.admin&&p.distanceTo(spawnHammer.pos)<.7) hammerHand=h.idx;
+      const ape_=ores.find(o=>o.kind==='ape'&&o.by===myId&&o.hand!==h.idx&&p.distanceTo(fix.set(...o.p))<.8);
+      if(ape_&&players[myId]?.form) h.rip={id:ape_.id,d:handGap()};
       else if(packHand<0&&nearBack(p)){ packHand=h.idx; h.dumpAt=now+700; }
-      else { const o=ores.find(o=>!o.by&&o.hp<=0&&p.distanceTo(fix.set(...o.p))<(RADIUS[o.kind]?.55:.25+o.size*.1));
+      else { const o=ores.find(o=>!o.by&&o.hp<=0&&p.distanceTo(fix.set(...o.p))<(o.kind==='ape'?.75:RADIUS[o.kind]?.55:.25+o.size*.1));
         if(o){pulse(h,.6,60); act({t:'grab',ore:o.id,hand:h.idx},()=>grab('host',o.id,h.idx));} }
     }
     if(!grip&&h.prev.grip){
-      if(hammerHand===h.idx) hammerHand=-1;
+      if(h.rip) h.rip=null;
       else if(packHand===h.idx) packHand=-1; // snaps back onto your back
       else if(nearBack(p)) bagDo('stow',h.idx);
       else { const at=p.toArray(), sp=[h.vel.x,h.vel.y*1.4,h.vel.z]; act({t:'drop',p:at,v:sp,hand:h.idx},()=>release('host',at,sp,h.idx)); }
@@ -961,7 +988,8 @@ function handActions(dt,now){
     if(packHand===h.idx&&now>h.dumpAt){ upV.set(0,1,0).applyQuaternion(h.grip.getWorldQuaternion(hq)); if(upV.y<-.2||b[0]?.pressed){h.dumpAt=now+260; bagDo('dump',h.idx); pulse(h,.4,30);} }
     const sell=RECYCLERS.some(r=>p.distanceTo(r)<.75); if(sell&&!h.prev.sell&&packHand!==h.idx) bagDo('sell',h.idx); h.prev.sell=sell;
   }
-  if(spawnHammer) spawnHammer.mesh.visible=hammerHand<0;
+  // pulling your second hand away rips the dummy in two
+  for(const h of hands) if(h.rip&&handGap()>h.rip.d+.35){const id=h.rip.id; h.rip=null; pulse(h,1,200); act({t:'rip',ore:id},()=>rip('host',id));}
 }
 /* ---------- owner tools ---------- */
 function spawnItem(base,at){
@@ -1108,7 +1136,7 @@ function admin(b){
   if(b==='No gravity') grav=grav===0?1:0;
   if(b==='Long arms') p.long=!p.long;
   if(b==='Jello legs') p.legs=!p.legs;
-  if(b==='Admin on/off'&&id!=='host'){p.admin=!p.admin; const i=admins.indexOf(p.dev); if(p.admin&&i<0) admins.push(p.dev); if(!p.admin){if(i>=0) admins.splice(i,1); p.owned=p.owned.filter(x=>x!=='admin'); p.wear={...p.wear,badge:null};} store.set('hh_admins',admins); say(p.name+(p.admin?' is an admin':' is not an admin'));}
+  if(b==='Admin on/off'&&id!=='host'){p.admin=!p.admin; const i=admins.indexOf(p.dev); if(p.admin&&i<0) admins.push(p.dev); if(!p.admin){if(i>=0) admins.splice(i,1); p.owned=p.owned.filter(x=>x!=='admin'&&x!=='bonk'); p.wear={...p.wear,badge:null,tool:null};} store.set('hh_admins',admins); say(p.name+(p.admin?' is an admin':' is not an admin'));}
   if(b==='Bring to me'){camera.getWorldPosition(headW); send(id,{t:'tp',p:[headW.x,headW.y-HEAD,headW.z]});}
   if(b==='Send to base') send(id,{t:'tp',p:SPAWN});
   if(b==='Freeze / unfreeze'&&id!=='host'){p.frozen=!p.frozen; send(id,{t:'freeze',on:p.frozen});}
@@ -1186,7 +1214,8 @@ function dread(now,threats){
   if(hiss) hiss.gain.value=k*.12;
   if(d<12&&now>beat&&!inBase(headW.x,headW.z)){beat=now+250+d*70; tone(55,.5,.15);}
 }
-const booms=[];
+const booms=[], fluffs=[];
+function fluffBurst(at){for(let i=0;i<24;i++){const m=new THREE.Mesh(orbGeo,glow(0xffffff)); m.position.set(...at); m.scale.setScalar(.03+Math.random()*.04); scene.add(m); fluffs.push({m,t:performance.now(),v:[Math.random()*2-1,Math.random()*2.5,Math.random()*2-1]});} tone(180,.7,.25);}
 function explosion(at){const m=new THREE.Mesh(orbGeo,new THREE.MeshBasicMaterial({color:0xff9a2a,transparent:true,opacity:.8})); m.position.set(...at); scene.add(m); booms.push({m,t:performance.now()}); tone(45,1,.6);}
 
 /* ---------- drawing everyone ---------- */
@@ -1281,6 +1310,7 @@ function frame(){
   }
   const school=mode==='school'; mallStands.visible=headW.z>16&&Math.abs(headW.x)<24;
   npcs.forEach((n,i)=>{n.g.visible=school&&n.g.position.distanceTo(headW)<60; if(school){const moving=footstep(n.g,...STEP[n.kind]); n.anim(now,moving,n.hunt);}});
+  for(let i=fluffs.length-1;i>=0;i--){const f=fluffs[i]; f.v[1]-=5*dt; f.m.position.x+=f.v[0]*dt; f.m.position.y=Math.max(.03,f.m.position.y+f.v[1]*dt); f.m.position.z+=f.v[2]*dt; if(now-f.t>1600){scene.remove(f.m); fluffs.splice(i,1);}}
   for(let i=booms.length-1;i>=0;i--){const b=booms[i], k=(now-b.t)/450; b.m.scale.setScalar(.3+k*3.5); b.m.material.opacity=.8*(1-k); if(k>=1){scene.remove(b.m); b.m.material.dispose(); booms.splice(i,1);}}
   rig.updateMatrixWorld(true); pointer();
   dread(now,school?npcs.map(n=>n.g.position):mode==='monster'&&roundLeft>0&&!me?.form?[...avatars.values()].filter(a=>a.beast).map(a=>a.beast.g.position):[]);
