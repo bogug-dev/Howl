@@ -26,6 +26,7 @@ button{background:#ffb637;font-weight:bold}
 <script type="module">
 import * as THREE from 'three';
 import {VRButton} from 'three/addons/webxr/VRButton.js';
+import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 
 const OWNER_NAME='bogug';
 const OWNER_HASH='75310adf64d7baf74753edfdbf932aa4dc9476c64745c73646928d1e8325ce9e';
@@ -39,50 +40,84 @@ const renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:'high-per
 renderer.setSize(innerWidth,innerHeight); renderer.setPixelRatio(Math.min(devicePixelRatio,1.5));
 renderer.xr.enabled=true; renderer.xr.setFoveation(1); renderer.xr.setFramebufferScaleFactor(0.9);
 document.body.appendChild(renderer.domElement); document.body.appendChild(VRButton.createButton(renderer));
-const scene=new THREE.Scene(); scene.background=new THREE.Color(0x2b3a67); scene.fog=new THREE.Fog(0x2b3a67,18,60);
-const camera=new THREE.PerspectiveCamera(75,innerWidth/innerHeight,0.05,60);
-const rig=new THREE.Group(); rig.add(camera); scene.add(rig); camera.position.y=1.5;
+const scene=new THREE.Scene(); scene.background=new THREE.Color(0x2b3a67); scene.fog=new THREE.Fog(0x2b3a67,20,75);
+const camera=new THREE.PerspectiveCamera(75,innerWidth/innerHeight,0.05,85);
+const rig=new THREE.Group(); rig.add(camera); scene.add(rig); camera.position.y=.7;
 addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight)});
 scene.add(new THREE.HemisphereLight(0xdfe8ff,0x8a6a55,2.6)); const sun=new THREE.DirectionalLight(0xffffff,1.2); sun.position.set(4,10,6); scene.add(sun);
 
-const mat=c=>new THREE.MeshLambertMaterial({color:c,flatShading:true});
+const mats=new Map(), mat=c=>{let m=mats.get(c); if(!m) mats.set(c,m=new THREE.MeshLambertMaterial({color:c,flatShading:true})); return m;};
 const glow=c=>new THREE.MeshBasicMaterial({color:c});
 const solids=[]; // [minx,miny,minz,maxx,maxy,maxz]
-function block(x,y,z,w,h,d,c){
-  const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mat(c)); m.position.set(x,y,z); scene.add(m);
-  solids.push([x-w/2,y-h/2,z-d/2,x+w/2,y+h/2,z+d/2]); return m;
+const batches=new Map(); // static scenery is merged per material so the headset draws it cheaply
+function fixedMesh(geo,material,x,y,z){
+  geo.translate(x,y,z); const g=geo.index?geo.toNonIndexed():geo;
+  if(!batches.has(material)) batches.set(material,[]); batches.get(material).push(g);
 }
-block(0,-.5,0,40,1,40,0x596178);
-function wallTex(){
-  const c=document.createElement('canvas'); c.width=c.height=256; const g=c.getContext('2d');
-  g.fillStyle='#2e2a45'; g.fillRect(0,0,256,256);
-  const shades=['#7a6f9b','#6a7fa8','#8b6f8f','#5f6e93'];
-  for(let row=0;row<6;row++) for(let i=-1;i<5;i++){const x=i*64+(row%2)*32,y=row*43;
-    g.fillStyle=shades[(row*3+i+8)%4]; g.fillRect(x+3,y+3,58,37); g.fillStyle='#ffffff30'; g.fillRect(x+3,y+3,58,6);}
-  g.strokeStyle='#5ff5e0'; g.lineWidth=3; g.beginPath(); g.moveTo(20,200); g.lineTo(60,150); g.lineTo(52,120); g.lineTo(95,70); g.stroke();
-  const t=new THREE.CanvasTexture(c); t.wrapS=t.wrapT=THREE.RepeatWrapping; t.repeat.set(8,2); t.colorSpace=THREE.SRGBColorSpace; return t;
+function block(x,y,z,w,h,d,c,tile){
+  const geo=new THREE.BoxGeometry(w,h,d);
+  if(tile){const uv=geo.attributes.uv; for(let i=0;i<uv.count;i++) uv.setXY(i,uv.getX(i)*Math.max(w,d)/4,uv.getY(i)*h/4);}
+  fixedMesh(geo,typeof c==='number'?mat(c):c,x,y,z);
+  solids.push([x-w/2,y-h/2,z-d/2,x+w/2,y+h/2,z+d/2]);
 }
-const wallMat=new THREE.MeshLambertMaterial({map:wallTex()});
-for(const [x,z,w,d] of [[0,-20,40,1],[0,20,40,1],[-20,0,1,40],[20,0,1,40]]) block(x,4,z,w,9,d,0x6a6090).material=wallMat;
-for(let i=-18;i<=18;i+=6) for(const [x,z] of [[i,-19.3],[i,19.3],[-19.3,i],[19.3,i]]){ if(z>8&&Math.abs(x)<9) continue; block(x,2.5,z,.7,5,.7,0x9a86c9); const orb=new THREE.Mesh(new THREE.IcosahedronGeometry(.35,0),glow(0xffd27a)); orb.position.set(x,5.4,z); scene.add(orb); }
+function tex(draw){const c=document.createElement('canvas'); c.width=c.height=256; draw(c.getContext('2d'));
+  const t=new THREE.CanvasTexture(c); t.wrapS=t.wrapT=THREE.RepeatWrapping; t.colorSpace=THREE.SRGBColorSpace; return new THREE.MeshLambertMaterial({map:t});}
+const brick=tex(g=>{g.fillStyle='#e8dcc0'; g.fillRect(0,0,256,256); const sh=['#c65f4a','#b8503f','#d0705a','#a8483a'];
+  for(let r=0;r<8;r++) for(let i=-1;i<4;i++){g.fillStyle=sh[(r*3+i+8)%4]; g.fillRect(i*85+(r%2)*42+3,r*32+3,79,26);}});
+const rock=tex(g=>{g.fillStyle='#4a3f52'; g.fillRect(0,0,256,256); for(let i=0;i<60;i++){g.fillStyle=['#6b5a70','#5a4d66','#7d6a75'][i%3]; g.beginPath(); g.arc((i*97)%256,(i*53)%256,14+i%17,0,7); g.fill();}});
 let seed=7; const rnd=()=>(seed=(seed*16807)%2147483647)/2147483647; // same map for everyone
-for(let i=0;i<38;i++){
-  const x=rnd()*34-17,z=rnd()*34-17; if(z>6&&Math.abs(x)<10) continue;
-  const h=.5+rnd()*3; block(x,h/2,z,.8+rnd()*2,h,.8+rnd()*2,rnd()<.5?0x7d8bb0:0xb08a6a);
+const signs=[];
+function sign(text,color,x,y,z){const s=textSprite(text,color); s.position.set(x,y,z); signs.push(s); return s;}
+
+block(15,-.5,0,102,1,72,0x8d8578);
+// outer walls (east wall has the cave opening)
+block(0,2.5,-35.5,70,5,1,brick,true); block(0,2.5,35.5,70,5,1,brick,true); block(-35.5,2.5,0,1,5,70,brick,true);
+block(35.5,2.5,-19.5,1,5,31,brick,true); block(35.5,2.5,19.5,1,5,31,brick,true); block(35.5,4.3,0,1.4,1.4,8,rock,true);
+for(let i=0;i<9;i++){ for(const z of [-4.3,4.3]) fixedMesh(new THREE.DodecahedronGeometry(.6),rock,35,i*.45,z); fixedMesh(new THREE.DodecahedronGeometry(.7),rock,35,4,-4+i); }
+// main hallway walls, with doorways, open where the cross hall meets them
+function wallZ(x,a,b){ if(b>a) block(x,2.5,(a+b)/2,.6,5,b-a,brick,true); }
+function wallX(z,a,b){ if(b>a) block((a+b)/2,2.5,z,b-a,5,.6,brick,true); }
+for(const x of [-5,5]){ wallZ(x,-35,-27.5); wallZ(x,-24.5,-12.5); wallZ(x,-9.5,-4); wallZ(x,4,11.5); wallZ(x,14.5,22); }
+for(const side of [-1,1]){
+  for(const z of [-18,-4,4]) wallX(z,Math.min(side*5,side*35),Math.max(side*5,side*35));
+  wallX(22,Math.min(side*5,side*18),Math.max(side*5,side*18)); wallX(22,Math.min(side*22,side*35),Math.max(side*22,side*35));
+  block(side*10,2.5,28.5,.6,5,13,brick,true);
+  // lockers
+  for(let z=-34;z<21;z+=1.1) if(Math.abs(z+26)>2.2&&Math.abs(z+11)>2.2&&Math.abs(z-13)>2.2&&Math.abs(z)>4.6) block(side*4.45,.9,z,.5,1.8,1,[0x3d7bd9,0xe0a030,0x3fae7a][Math.floor(rnd()*3)]);
 }
-const crystals=new THREE.InstancedMesh(new THREE.ConeGeometry(.12,.7,5),glow(0x45e0d0),90);
-const dummy=new THREE.Object3D();
-for(let i=0;i<90;i++){const s=Math.floor(rnd()*4),a=rnd()*38-19,y=rnd()*4;
-  dummy.position.set(s<2?a:(s==2?-19.4:19.4),y,s<2?(s?19.4:-19.4):a); dummy.rotation.set(rnd()-.5,0,rnd()-.5); dummy.updateMatrix(); crystals.setMatrixAt(i,dummy.matrix);}
-scene.add(crystals);
+// classrooms
+for(const [name,cx,cz] of [['MATH',-20,-26],['SCIENCE',20,-26],['LIBRARY',-20,-11],['ART',20,-11],['HISTORY',-20,13],['MUSIC',20,13]]){
+  sign(name,'#fff',Math.sign(cx)*4.4,2.8,cz); sign(name,'#ffd23f',cx,3.6,cz);
+  if(name==='LIBRARY'){ for(let i=-2;i<=2;i++){block(cx+i*4,1.1,cz,.8,2.2,7,0x8a5a36); for(let k=0;k<5;k++) block(cx+i*4,2.35,cz-2.8+k*1.4,.6,.3,.5,[0xd94a4a,0x4a7ad9,0x4ad97a][k%3]);} continue; }
+  for(let i=-2;i<=2;i++) for(let k=-1;k<=1;k++){const x=cx+i*3.4,z=cz+k*3.4; block(x,.55,z,1.2,.1,.8,0xc89a5b); block(x,.25,z,.15,.5,.15,0x555a66); block(x,.2,z+.8,.5,.4,.5,0xd94a4a);}
+  block(Math.sign(cx)*34.9,1.8,cz,.2,2,7,0x1f5c46); block(Math.sign(cx)*34.75,.75,cz,.3,.1,7.2,0xc89a5b);
+}
+// gym and cafeteria
+sign('GYM','#fff',-20,3.6,28); sign('CAFETERIA','#fff',20,3.6,28);
+for(let i=0;i<4;i++){ block(15+i*5,.6,28,1.4,.12,6,0xe8e8ee); block(15+i*5,.27,28,.2,.54,5,0x555a66); block(-32+i*.9,.25+i*.25,31,.9,.5+i*.5,4,0xc89a5b); }
+block(-22,3,34.7,2,1.2,.2,0xffffff); block(-22,2.6,34.2,.9,.08,.9,0xff7a2a);
+// the mine
+block(50.5,2.5,-18.5,31,5,1,rock,true); block(50.5,2.5,18.5,31,5,1,rock,true); block(65.5,2.5,0,1,5,38,rock,true);
+for(let i=0;i<7;i++){const x=41+i*3.3, z=(i%2?1:-1)*(5+rnd()*7); block(x,1.6,z,1.6+rnd(),3.2,1.6+rnd(),rock,true);}
+for(let x=36;x<63;x+=1) block(x,.02,0,.3,.04,1.6,0x6b4a30);
+for(const z of [-.6,.6]) block(49.5,.07,z,27,.06,.08,0xa0a6b0);
+const lamp=glow(0xffd27a);
+for(let x=38;x<64;x+=6) for(const z of [-17.7,17.7]) fixedMesh(new THREE.IcosahedronGeometry(.3,0),lamp,x,3.4,z);
+const crystal=glow(0x45e0d0);
+for(let i=0;i<70;i++){const c=new THREE.ConeGeometry(.14,.7,5); c.rotateZ(rnd()-.5); fixedMesh(c,crystal,37+rnd()*27,3+rnd()*1.8,(i%2?1:-1)*17.8);}
+sign('MINE →','#7fffb0',31,3,0); sign('SMALL x1  MEDIUM x3  BIG x8','#ffd23f',36.5,2.6,0).scale.set(4,1,1);
+sign('GOLD 10  RUBY 30  DIAMOND 100','#fff',36.5,1.9,0).scale.set(4,1,1);
+
 // main area (safe zone)
-const pad=new THREE.Mesh(new THREE.PlaneGeometry(16,11),mat(0x3fae7a)); pad.rotation.x=-Math.PI/2; pad.position.set(0,.012,14.5); scene.add(pad);
-const SPAWN=[0,0,13];
-const inBase=(x,z)=>z>9&&Math.abs(x)<8;
-const RECYCLER=new THREE.Vector3(0,.6,18);
-block(0,.3,18,1.2,.6,1.2,0x2f9e5f);
-function sign(text,color,x,y,z){const s=textSprite(text,color); s.position.set(x,y,z); scene.add(s); return s;}
-sign('RECYCLER','#7fffb0',0,1.6,18); sign('SHOP','#ffd23f',-6.5,2.5,14); sign('MIRROR','#8ff0ff',5,2.5,13); sign('COMPUTER','#8ff0ff',5.5,2.3,18.8);
+block(0,.006,28.5,19.4,.012,13,0x3fae7a);
+const SPAWN=[0,0,28];
+const inBase=(x,z)=>z>22&&Math.abs(x)<10;
+const RECYCLERS=[new THREE.Vector3(0,.4,33),new THREE.Vector3(38,.4,-3)];
+for(const r of RECYCLERS){block(r.x,.2,r.z,1.2,.4,1.2,0x2f9e5f); sign('RECYCLER','#7fffb0',r.x,1.3,r.z);}
+sign('SHOP','#ffd23f',-6.5,2,29); sign('MIRROR','#8ff0ff',5,2.5,28); sign('COMPUTER','#8ff0ff',5.5,1.8,33.8);
+for(const [m,list] of batches){const mesh=new THREE.Mesh(mergeGeometries(list),m); mesh.matrixAutoUpdate=false; scene.add(mesh);}
+for(const x of signs) scene.add(x);
+
 function textSprite(text,color){
   const c=document.createElement('canvas'); c.width=256; c.height=64; const g=c.getContext('2d');
   g.font='bold 38px sans-serif'; g.textAlign='center'; g.lineWidth=6; g.strokeText(text,128,45,250); g.fillStyle=color; g.fillText(text,128,45,250);
@@ -114,7 +149,7 @@ function bone(m,parent){return part(cyl(.035,.045,1),m,0,0,0,parent);}
 const bd=new THREE.Vector3(), elbow=new THREE.Vector3(), shoulder=new THREE.Vector3(), handP=new THREE.Vector3();
 function stretch(o,a,b){bd.subVectors(b,a); const len=bd.length()||.001; o.position.addVectors(a,b).multiplyScalar(.5); o.scale.set(1,len,1); o.quaternion.setFromUnitVectors(UP,bd.divideScalar(len));}
 function ape(){
-  const skin=mat(COLORS[0]), tan=mat(0xf2c9a0), white=glow(0xffffff), black=glow(0x111111);
+  const skin=new THREE.MeshLambertMaterial({color:COLORS[0],flatShading:true}), tan=mat(0xf2c9a0), white=glow(0xffffff), black=glow(0x111111);
   const g=new THREE.Group(), head=new THREE.Group(), body=new THREE.Group();
   part(ball(.21),skin,0,0,0,head); part(ball(.12),tan,0,-.07,-.13,head);
   part(ball(.075),white,-.08,.06,-.17,head); part(ball(.022),black,-.07,.055,-.24,head);  // one big eye
@@ -122,7 +157,6 @@ function ape(){
   part(box(.07,.09,.02),mat(0xff5c8a),.02,-.155,-.21,head).rotation.x=.5;                  // tongue out
   for(const x of [-.22,.22]) part(ball(.085),skin,x,.04,0,head);
   part(ball(.22),skin,0,0,0,body).scale.set(1,1.15,.9); part(ball(.15),tan,0,-.04,-.09,body); part(ball(.025),black,0,-.07,-.24,body);
-  for(const x of [-.11,.11]){part(cyl(.05,.05,.2),skin,x,-.29,0,body); part(ball(.075),tan,x,-.4,-.04,body).scale.set(1,.6,1.6);}
   const hands=[0,1].map(()=>{const h=new THREE.Group(); part(ball(.09),tan,0,0,0,h); g.add(h); return h;});
   const arms=[0,1].map(()=>[bone(skin,g),bone(skin,g)]);
   g.add(head,body); scene.add(g); return {g,head,body,hands,arms,skin,tags:[],key:'',look:''};
@@ -156,7 +190,27 @@ const monster=new THREE.Group(), M={};
     for(let i=-1;i<2;i++) part(new THREE.ConeGeometry(.045,.4,4),bone_,x*.14+i*.09,-1.85,.45,a).rotation.x=2.4; return a;});
   M.legs=[-.3,.3].map(x=>{const l=new THREE.Group(); l.position.set(x,1.1,0); monster.add(l); part(box(.22,1.1,.22),dark,0,-.55,0,l); return l;});
 }
-monster.position.set(0,0,-15); scene.add(monster);
+monster.position.set(-20,0,-31); scene.add(monster);
+// two-headed black dog, about as big as a player
+const dog=new THREE.Group(), D={};
+{ const fur=mat(0x0d0d12), dark=mat(0x1c1a22), tooth=glow(0xfff3d0);
+  part(box(.4,.36,.8),fur,0,.48,-.05,dog); part(box(.46,.42,.32),fur,0,.52,.26,dog);
+  D.heads=[-1,1].map(x=>{const h=new THREE.Group(); h.position.set(x*.2,.72,.45); h.rotation.y=x*.35; dog.add(h);
+    part(box(.26,.24,.26),fur,0,0,0,h); part(box(.16,.09,.24),dark,0,0,.22,h); part(box(.06,.05,.04),mat(0x000000),0,.03,.35,h);
+    const jaw=new THREE.Group(); jaw.position.set(0,-.07,.1); h.add(jaw); part(box(.15,.05,.24),dark,0,-.03,.12,jaw);
+    for(const t of [-.05,.05]){part(new THREE.ConeGeometry(.022,.09,4),tooth,t,-.08,.31,h).rotation.x=Math.PI; part(new THREE.ConeGeometry(.02,.07,4),tooth,t,.03,.21,jaw);}
+    for(const e of [-.09,.09]) part(new THREE.ConeGeometry(.05,.18,4),fur,e,.18,-.05,h);
+    h.userData.jaw=jaw; return h;});
+  D.legs=[[-.15,.25],[.15,.25],[-.15,-.35],[.15,-.35]].map(([x,z])=>{const l=new THREE.Group(); l.position.set(x,.4,z); dog.add(l); part(box(.11,.4,.12),fur,0,-.2,0,l); return l;});
+  D.tail=part(cyl(.02,.05,.45),fur,0,.7,-.55,dog); D.tail.rotation.x=-.8; }
+scene.add(dog);
+function animateDog(now,hunt,moving){
+  const t=now*(hunt?.018:.009), sw=moving?Math.sin(t)*.7:0;
+  D.legs.forEach((l,i)=>l.rotation.x=(i===0||i===3)?sw:-sw);
+  D.heads.forEach((h,i)=>{h.rotation.x=Math.sin(now*.003+i*3)*.15; h.userData.jaw.rotation.x=hunt?.3+Math.abs(Math.sin(now*.02+i*2))*.4:.08;});
+  D.tail.rotation.z=Math.sin(now*(hunt?.03:.006))*.4;
+}
+let dogHunt=false; const lastDog=new THREE.Vector3(); dog.position.set(20,0,-31);
 let hunting=false; const lastMon=new THREE.Vector3();
 function animateMonster(now,dt){
   const moving=lastMon.distanceTo(monster.position)>dt*.3; lastMon.copy(monster.position);
@@ -177,8 +231,19 @@ let myColor=store.get('hh_color',0), owner_=false, session=0;
 const me_=()=>players[myId];
 const oreGeo=new THREE.OctahedronGeometry(.13), oreMats=[glow(0xc9a27a),glow(0xffd23f),glow(0x6ff3ff)], VALUE=[10,30,100];
 const oreMeshes=new Map(); let nextOre=1;
-function newOre(x,z,type,y=.25){return {id:nextOre++,type,p:[x,y,z],by:null};}
-function randomOre(){const r=Math.random(); return newOre(Math.random()*34-17,Math.random()*24-18,r<.65?0:r<.92?1:2,.3+Math.random());}
+const MULT=[1,3,8], SCALE=[.8,1.4,2.2];
+function newOre(x,z,type,y=.25,size=0){return {id:nextOre++,type,size,p:[x,y,z],by:null,hp:0};}
+function vein(){ // ore stuck in a mine wall until it has been hit enough times
+  const r=Math.random(), s=Math.random(), size=s<.55?0:s<.85?1:2, wall=Math.floor(Math.random()*3), y=.3+Math.random()*.8;
+  const x=wall===2?64.8:39+Math.random()*24, z=wall===0?-17.8:wall===1?17.8:Math.random()*32-16;
+  const o=newOre(x,z,r<.65?0:r<.92?1:2,y,size); o.hp=2+size*2; return o;
+}
+const myCos=()=>store.get('hh_cos',{owned:['party'],wear:{}});
+function keepCos(p,c){ // cosmetics you bought travel with you between rooms
+  if(!c) return; const valid=id=>ITEMS.some(i=>i.id===id);
+  p.owned=[...new Set([...p.owned,...(Array.isArray(c.owned)?c.owned.filter(valid):[])])];
+  if(c.wear) for(const slot of ['hat','face']) p.wear={...p.wear,[slot]:p.owned.includes(c.wear[slot])?c.wear[slot]:null};
+}
 function profile(dev,name,owner){const s=saves[dev]||{coins:0,xp:0,lvl:1}; return {dev,name,owner,coins:s.coins,xp:s.xp,lvl:s.lvl,owned:s.owned||['party'],wear:s.wear||{},color:s.color||0,pose:null};}
 function persist(){for(const p of Object.values(players)) saves[p.dev]={coins:p.coins,xp:p.xp,lvl:p.lvl,owned:p.owned,wear:p.wear,color:p.color}; store.set('hh_saves',saves);}
 const vec=a=>Array.isArray(a)&&a.length===3&&a.every(Number.isFinite);
@@ -194,7 +259,7 @@ function cleanup(){
 }
 function hostState(name){
   isHost=true; isOwner=owner_; myName=name; myId='host'; started=true;
-  players={host:profile(device,name,owner_)}; players.host.color=myColor; ores=Array.from({length:30},randomOre);
+  players={host:profile(device,name,owner_)}; players.host.color=myColor; keepCos(players.host,myCos()); ores=Array.from({length:36},vein);
 }
 function solo(){cleanup(); hostState(myName); $('room').value=''; say('Playing alone');}
 function hostRoom(code){
@@ -208,7 +273,7 @@ function joinRoom(code){
   cleanup(); const my=session; isHost=isOwner=false; say('Joining '+code);
   peer=new Peer(); peer.on('error',e=>{if(my!==session) return; say('Network: '+e.type); solo();});
   peer.on('open',id=>{if(my!==session) return; myId=id; conn=peer.connect('howlhollow-'+code);
-    conn.on('open',()=>{conn.send({t:'hello',name:myName,dev:device,color:myColor}); started=true; say('Joined '+code);});
+    conn.on('open',()=>{conn.send({t:'hello',name:myName,dev:device,color:myColor,cos:myCos()}); started=true; say('Joined '+code);});
     conn.on('data',m=>{if(my===session) onClient(m);});
     conn.on('close',()=>{if(my===session){solo(); say('Left the room. Playing alone.');}});
   });
@@ -231,13 +296,14 @@ function onHost(c,m){
     if(banned.some(b=>b.dev===dev||b.name===name.toLowerCase())) return reject(c,'You are banned');
     if(name.toLowerCase()===OWNER_NAME) return reject(c,'That name is reserved');
     if(Object.keys(players).length>=10) return reject(c,'Room is full');
-    clients[id]=c; players[id]=profile(dev,name,false); players[id].color=(m.color>>>0)%COLORS.length; return;
+    clients[id]=c; players[id]=profile(dev,name,false); players[id].color=(m.color>>>0)%COLORS.length; keepCos(players[id],m.cos); return;
   }
   if(!p) return;
   if(m.t==='pose'&&vec(m.head)&&vec(m.l)&&vec(m.r)) p.pose={head:m.head,l:m.l,r:m.r,yaw:+m.yaw||0,loud:!!m.loud};
   if(m.t==='pose'&&p.pose) p.pose.noise=!!m.noise;
   if(m.t==='shop') shop(id,m.item);
   if(m.t==='color'){p.color=(m.c>>>0)%COLORS.length; persist();}
+  if(m.t==='mine') mine_(id,m.ore);
   if(m.t==='grab') grab(id,m.ore);
   if(m.t==='drop') release(id,m.p);
 }
@@ -250,18 +316,23 @@ function shop(id,itemId){
   const on=p.wear[it.slot]!==it.id; p.wear={...p.wear,[it.slot]:on?it.id:null}; persist();
   send(id,{t:'msg',text:(on?'Equipped ':'Took off ')+it.name});
 }
-function grab(id,oreId){const o=ores.find(o=>o.id===oreId); if(o&&!o.by&&!ores.some(x=>x.by===id)) o.by=id;}
+const lastHit={};
+function mine_(id,oreId){
+  const o=ores.find(o=>o.id===oreId), now=performance.now(); if(!o||o.hp<=0||now<(lastHit[id]||0)) return;
+  lastHit[id]=now+280; if(--o.hp<=0){ o.p=[o.p[0]+(o.p[0]>64?-.6:0),.25,Math.abs(o.p[2])>17?o.p[2]*.96:o.p[2]]; send(id,{t:'msg',text:'Ore mined!'}); }
+}
+function grab(id,oreId){const o=ores.find(o=>o.id===oreId); if(o&&o.hp<=0&&!o.by&&!ores.some(x=>x.by===id)) o.by=id;}
 function release(id,p){
   const o=ores.find(o=>o.by===id); if(!o) return; o.by=null; if(vec(p)) o.p=[p[0],Math.max(.15,p[1]),p[2]];
-  if(RECYCLER.distanceTo(new THREE.Vector3(...o.p))<1.2){
-    const pl=players[id]; pl.coins+=VALUE[o.type]; pl.xp+=VALUE[o.type];
+  if(RECYCLERS.some(r=>r.distanceTo(new THREE.Vector3(...o.p))<1.2)){
+    const pl=players[id], worth=VALUE[o.type]*MULT[o.size]; pl.coins+=worth; pl.xp+=worth;
     while(pl.xp>=pl.lvl*50){pl.xp-=pl.lvl*50; pl.lvl++;}
-    ores.splice(ores.indexOf(o),1); persist(); send(id,{t:'msg',text:'+'+VALUE[o.type]+' coins'});
+    ores.splice(ores.indexOf(o),1); persist(); send(id,{t:'msg',text:'+'+worth+' coins'});
   } else o.p[1]=.25;
 }
 function send(id,m){ if(id==='host') onClient(m); else clients[id]?.send(m); }
 function onClient(m){
-  if(m.t==='state'){players=m.players; ores=m.ores; monster.position.set(m.mon[0],0,m.mon[1]); monster.rotation.y=m.mon[2]; hunting=!!m.mon[3];}
+  if(m.t==='state'){players=m.players; ores=m.ores; netMon=m.mon; hunting=!!m.mon[0][3]; dogHunt=!!m.mon[1][3];}
   if(m.t==='msg') say(m.text);
   if(m.t==='caught'){ respawn(); say('It got you!'); buzz(1,400); }
   if(m.t==='tp'&&vec(m.p)){ rig.position.set(...m.p); vel.set(0,0,0); }
@@ -269,7 +340,8 @@ function onClient(m){
   if(m.t==='kicked'){ solo(); say(m.why); }
 }
 function respawn(){rig.position.set(Math.random()*2-1,0,SPAWN[2]); vel.set(0,0,0); if(held!==null){ if(isHost) release('host'); else conn.send({t:'drop'}); held=null; }}
-rig.position.set(0,0,13);
+rig.position.set(0,0,28);
+let drop_=0, calibrated=false; const HEAD=.7; // your virtual head height: stomach meets the floor
 
 /* ---------- controllers and movement ---------- */
 const hands=[0,1].map(i=>{const grip=renderer.xr.getControllerGrip(i), ray=renderer.xr.getController(i);
@@ -311,12 +383,12 @@ function climb(dt){
     } else h.touch=false;
     h.was.copy(h.grip.position);
   }
-  if(n){ push.divideScalar(n); rig.position.add(push); vel.set(0,0,0); wasPushing=true; fling.copy(push).divideScalar(dt); }
+  if(n){ push.divideScalar(n); rig.position.add(push); vel.set(0,0,0); if(!wasPushing) fling.set(0,0,0); wasPushing=true; fling.lerp(tmp.copy(push).divideScalar(dt),.5); }
   else if(wasPushing){ wasPushing=false; vel.copy(fling).multiplyScalar(1.15*speed).clampLength(0,7*speed); }
   // keep the head out of walls
   rig.updateMatrixWorld(true); camera.getWorldPosition(headW); fix.copy(headW);
   if(collide(fix,.18)){ rig.position.add(fix.sub(headW)); vel.multiplyScalar(.5); }
-  if(rig.position.y<0){ rig.position.y=0; vel.y=0; vel.x*=.85; vel.z*=.85; }
+  if(rig.position.y<-drop_){ rig.position.y=-drop_; vel.y=0; vel.x*=.85; vel.z*=.85; }
 }
 const fling=new THREE.Vector3();
 
@@ -327,15 +399,16 @@ renderer.domElement.addEventListener('pointermove',e=>{if(e.buttons&&!renderer.x
 
 /* ---------- shop, mirror, computer ---------- */
 const shopSpots=ITEMS.map((it,i)=>{
-  const x=-6.5, z=10.4+i*1.25;
-  block(x,.45,z,.5,.9,.5,0xd8b46a);
-  const button=part(ball(.11),glow(0xff4f6d),x+.12,1.0,z,scene);
-  const show=cosmetic(it.id); show.scale.setScalar(1.6); show.position.set(x-.05,it.slot==='face'?1.45:1.15,z); show.rotation.y=-Math.PI/2; scene.add(show);
-  sign(it.name+' '+(it.cost||'FREE'),'#fff',x,1.85,z).scale.set(.9,.22,1);
+  const x=-6.5, z=25.4+i*1.25;
+  part(box(.5,.6,.5),mat(0xd8b46a),x,.3,z,scene); solids.push([x-.25,0,z-.25,x+.25,.6,z+.25]);
+  const button=part(ball(.11),glow(0xff4f6d),x+.12,.7,z,scene);
+  const show=cosmetic(it.id); show.scale.setScalar(1.6); show.position.set(x-.05,it.slot==='face'?1.15:.85,z); show.rotation.y=-Math.PI/2; scene.add(show);
+  sign(it.name+' '+(it.cost||'FREE'),'#fff',x,1.5,z).scale.set(.9,.22,1);
+  scene.add(signs.at(-1));
   return {it,pos:button.position};
 });
 // mirror: a framed window showing a flipped copy of you (much cheaper than a real reflection)
-const MX=5, MZ=13;
+const MX=5, MZ=28;
 for(const [y,z,h,d] of [[2.2,MZ,.12,2.9],[.06,MZ,.12,2.9],[1.13,MZ-1.4,2.2,.12],[1.13,MZ+1.4,2.2,.12]]) part(box(.14,h,d),mat(0xffc928),MX,y,z,scene);
 part(box(.1,2.2,2.8),mat(0x9fd8e8),MX+3,1.13,MZ,scene);
 solids.push([MX,0,MZ-1.45,MX+.1,2.3,MZ+1.45]);
@@ -346,8 +419,8 @@ const flip=a=>[2*MX-a[0],a[1],a[2]];
 const cc=document.createElement('canvas'); cc.width=512; cc.height=384; const cg=cc.getContext('2d');
 const compTex=new THREE.CanvasTexture(cc);
 const comp=new THREE.Mesh(new THREE.PlaneGeometry(1.6,1.2),new THREE.MeshBasicMaterial({map:compTex,fog:false}));
-comp.position.set(5.5,1.35,18.8); comp.rotation.y=Math.PI; scene.add(comp);
-block(5.5,.35,18.95,1.8,.7,.2,0x444c66);
+comp.position.set(5.5,.85,33.8); comp.rotation.y=Math.PI; scene.add(comp);
+part(box(1.8,1.4,.1),mat(0x444c66),5.5,.85,33.9,scene);
 let page='home', typed='', compKeys=[], touchCool=0;
 function key(label,x,y,w,h,fn,color='#2b4a7a'){
   compKeys.push({x,y,w,h,fn}); cg.fillStyle=color; cg.fillRect(x,y,w,h); cg.fillStyle='#fff'; cg.font='bold 26px sans-serif'; cg.textAlign='center'; cg.fillText(label,x+w/2,y+h/2+9,w-6);
@@ -395,16 +468,16 @@ function lobbyTouch(){
 drawComputer();
 
 /* ---------- admin panel (owner only) ---------- */
-const pc=document.createElement('canvas'); pc.width=512; pc.height=640; const pg=pc.getContext('2d');
+const pc=document.createElement('canvas'); pc.width=512; pc.height=700; const pg=pc.getContext('2d');
 const panelTex=new THREE.CanvasTexture(pc);
-const panel=new THREE.Mesh(new THREE.PlaneGeometry(.64,.8),new THREE.MeshBasicMaterial({map:panelTex,depthTest:false,fog:false}));
+const panel=new THREE.Mesh(new THREE.PlaneGeometry(.64,.875),new THREE.MeshBasicMaterial({map:panelTex,depthTest:false,fog:false}));
 panel.renderOrder=10; panel.visible=false; scene.add(panel);
 let target=0, armed=null;
 const ids=()=>Object.keys(players);
 const sel=()=>ids()[target%ids().length];
-const BUTTONS=['Next player','Kick','Ban','Unban all','+1 level','+1000 coins','Dupe ores x5','Bring to me','Send to base','Freeze / unfreeze','God mode','Super speed','Stop monster','Close'];
+const BUTTONS=['Next player','Kick','Ban','Unban all','+1 level','+1000 coins','Dupe ores x5','Bring to me','Send to base','Freeze / unfreeze','God mode','Super speed','Stop monsters','Remove money','Remove levels','Close'];
 function drawPanel(){
-  pg.fillStyle='#111726'; pg.fillRect(0,0,512,640);
+  pg.fillStyle='#111726'; pg.fillRect(0,0,512,700);
   const p=players[sel()]; pg.textAlign='center';
   pg.fillStyle='#ffb637'; pg.font='bold 34px sans-serif'; pg.fillText('OWNER PANEL',256,40);
   pg.fillStyle='#fff'; pg.font='24px sans-serif'; if(p) pg.fillText(`${p.name}  Lv ${p.lvl}  ${p.coins} coins`,256,80,490);
@@ -424,13 +497,13 @@ function clickPanel(ray){
   if(!panel.visible||!isOwner) return;
   ray.updateMatrixWorld(true); rc.ray.origin.setFromMatrixPosition(ray.matrixWorld); rc.ray.direction.set(0,0,-1).transformDirection(ray.matrixWorld);
   const hit=rc.intersectObject(panel)[0]; if(!hit) return;
-  const x=hit.uv.x*512,y=(1-hit.uv.y)*640; if(y<100) return;
+  const x=hit.uv.x*512,y=(1-hit.uv.y)*700; if(y<100) return;
   const b=BUTTONS[Math.floor((y-100)/75)*2+(x>256?1:0)]; if(b) admin(b);
 }
 function admin(b){
   if(!isOwner||!isHost) return;
   const id=sel(), p=players[id]; if(!p) return;
-  if((b==='Kick'||b==='Ban'||b==='Unban all')&&armed!==b){armed=b; return drawPanel();}
+  if(['Kick','Ban','Unban all','Remove money','Remove levels'].includes(b)&&armed!==b){armed=b; return drawPanel();}
   armed=null;
   if(b==='Next player') target=(target+1)%ids().length;
   if((b==='Kick'||b==='Ban')&&id!=='host'){
@@ -438,19 +511,48 @@ function admin(b){
     const c=clients[id]; leave(id); reject(c,b==='Ban'?'You were banned':'You were kicked'); target=0;
   }
   if(b==='Unban all'){banned.length=0; store.set('hh_bans',banned);}
+  if(b==='Remove money'){p.coins=0; persist();}
+  if(b==='Remove levels'){p.lvl=1; p.xp=0; persist();}
   if(b==='+1 level'){p.lvl++; persist();}
   if(b==='+1000 coins'){p.coins+=1000; persist();}
   if(b==='Dupe ores x5'){
-    const at=p.pose?p.pose.head:[0,1,0], src=ores.find(o=>o.by===id), type=src?src.type:2;
-    for(let i=0;i<5&&ores.length<80;i++) ores.push(newOre(at[0]+Math.random()-.5,at[2]+Math.random()-.5,type));
+    const at=p.pose?p.pose.head:[0,1,0], src=ores.find(o=>o.by===id), type=src?src.type:2, size=src?src.size:2;
+    for(let i=0;i<5&&ores.length<90;i++) ores.push(newOre(at[0]+Math.random()-.5,at[2]+Math.random()-.5,type,.25,size));
   }
   if(b==='Bring to me'){camera.getWorldPosition(headW); send(id,{t:'tp',p:[headW.x,rig.position.y,headW.z]});}
   if(b==='Send to base') send(id,{t:'tp',p:SPAWN});
   if(b==='Freeze / unfreeze'&&id!=='host'){p.frozen=!p.frozen; send(id,{t:'freeze',on:p.frozen});}
   if(b==='God mode'){god=!god; say('God mode '+(god?'on':'off'));}
   if(b==='Super speed'){speed=speed===1?2:1; say('Speed x'+speed);}
-  if(b==='Stop monster'){frozenMonster=!frozenMonster; say(frozenMonster?'Monster stopped':'Monster released');}
+  if(b==='Stop monsters'){frozenMonster=!frozenMonster; say(frozenMonster?'Monster stopped':'Monster released');}
   if(b==='Close') panel.visible=false; else drawPanel();
+}
+
+// owner's pointer: a beam from the right hand with an arrow where it lands
+const beam=new THREE.Mesh(new THREE.CylinderGeometry(.004,.004,1,5),glow(0xffd23f)), arrow=new THREE.Mesh(new THREE.ConeGeometry(.06,.18,8),glow(0xff3b6b));
+arrow.geometry.rotateX(Math.PI); arrow.geometry.translate(0,.09,0); beam.visible=arrow.visible=false; scene.add(beam,arrow);
+function rayBox(o,d,b){let lo=0,hi=40; for(let i=0;i<3;i++){const k='xyz'[i], inv=1/(d[k]||1e-9); let a=(b[i]-o[k])*inv,c=(b[i+3]-o[k])*inv; if(a>c)[a,c]=[c,a]; lo=Math.max(lo,a); hi=Math.min(hi,c);} return lo<=hi?lo:40;}
+const tip=new THREE.Vector3();
+function pointer(){
+  const h=hands.find(h=>h.side==='right'); beam.visible=arrow.visible=!!(isOwner&&h&&renderer.xr.isPresenting); if(!beam.visible) return;
+  h.ray.updateMatrixWorld(true); rc.ray.origin.setFromMatrixPosition(h.ray.matrixWorld); rc.ray.direction.set(0,0,-1).transformDirection(h.ray.matrixWorld);
+  let d=20; for(const b of solids) d=Math.min(d,rayBox(rc.ray.origin,rc.ray.direction,b));
+  const hit=rc.intersectObjects(panel.visible?[panel,comp]:[comp])[0]; if(hit) d=Math.min(d,hit.distance);
+  tip.copy(rc.ray.origin).addScaledVector(rc.ray.direction,d); stretch(beam,rc.ray.origin,tip); arrow.position.copy(tip); arrow.rotation.y+=.05;
+}
+// TV static when a monster is close (kept faint and slow enough to be easy on the eyes)
+const fuzz=new THREE.ShaderMaterial({transparent:true,depthTest:false,depthWrite:false,uniforms:{k:{value:0},t:{value:0}},
+  vertexShader:'void main(){gl_Position=vec4(position.xy,0.,1.);}',
+  fragmentShader:'uniform float k,t; void main(){vec2 p=floor(gl_FragCoord.xy/5.); float n=fract(sin(dot(p+t,vec2(12.9898,78.233)))*43758.5453); gl_FragColor=vec4(vec3(n),k*.38);}'});
+const staticQuad=new THREE.Mesh(new THREE.PlaneGeometry(2,2),fuzz); staticQuad.frustumCulled=false; staticQuad.renderOrder=20; staticQuad.visible=false; scene.add(staticQuad);
+let hiss=null;
+function staticFx(now){
+  let d=99; for(const m of [monster,dog]) d=Math.min(d,Math.hypot(m.position.x-headW.x,m.position.z-headW.z));
+  const k=inBase(headW.x,headW.z)?0:Math.max(0,Math.min(1,(9-d)/8));
+  staticQuad.visible=k>0; fuzz.uniforms.k.value=k; fuzz.uniforms.t.value=Math.floor(now/70)%97;
+  if(audio&&!hiss){const buf=audio.createBuffer(1,audio.sampleRate,audio.sampleRate), a=buf.getChannelData(0); for(let i=0;i<a.length;i++) a[i]=Math.random()*2-1;
+    const src=audio.createBufferSource(); src.buffer=buf; src.loop=true; hiss=audio.createGain(); hiss.gain.value=0; src.connect(hiss).connect(audio.destination); src.start();}
+  if(hiss) hiss.gain.value=k*.12;
 }
 
 /* ---------- messages, sound, mic ---------- */
@@ -464,7 +566,8 @@ async function startAudio(){
   try{const s=await navigator.mediaDevices.getUserMedia({audio:true}); analyser=audio.createAnalyser(); samples=new Uint8Array(analyser.fftSize); audio.createMediaStreamSource(s).connect(analyser);}catch{}
 }
 addEventListener('pointerdown',startAudio);
-renderer.xr.addEventListener('sessionstart',()=>{camera.position.set(0,0,0); camera.rotation.set(0,0,0); startAudio(); audio?.resume();});
+renderer.xr.addEventListener('sessionend',()=>{drop_=0; rig.position.y=0; camera.position.set(0,HEAD,0);});
+renderer.xr.addEventListener('sessionstart',()=>{calibrated=false; camera.position.set(0,0,0); camera.rotation.set(0,0,0); startAudio(); audio?.resume();});
 function heartbeat(now){
   const d=Math.hypot(monster.position.x-headW.x,monster.position.z-headW.z);
   if(!audio||d>12||now<beat) return; beat=now+250+d*70;
@@ -473,27 +576,51 @@ function heartbeat(now){
 }
 
 /* ---------- host simulation ---------- */
-const wander=new THREE.Vector2(0,-10); const grace={}; let heard=null, heardUntil=0;
+// 1 m walkability grid so monsters use doorways instead of walking through walls
+const GX=-35, GZ=-35, GW=100, GH=70, open_=new Uint8Array(GW*GH);
+for(let j=0;j<GH;j++) for(let i=0;i<GW;i++){const x=GX+i+.5,z=GZ+j+.5;
+  open_[j*GW+i]=!inBase(x,z-1)&&!(x>35&&Math.abs(z)>17.5)&&!solids.some(b=>b[4]>1.2&&b[1]<2&&x>b[0]-.4&&x<b[3]+.4&&z>b[2]-.4&&z<b[5]+.4)?1:0;}
+function cell(x,z){
+  const i=Math.max(0,Math.min(GW-1,Math.floor(x-GX))), j=Math.max(0,Math.min(GH-1,Math.floor(z-GZ)));
+  for(let r=0;r<8;r++) for(let a=-r;a<=r;a++) for(let b=-r;b<=r;b++){const u=i+a,v=j+b; if(u>=0&&v>=0&&u<GW&&v<GH&&open_[v*GW+u]) return v*GW+u;}
+  return -1;
+}
+const centre=c=>[GX+c%GW+.5,GZ+Math.floor(c/GW)+.5];
+function findPath(from,to){
+  const a=cell(...from), b=cell(...to); if(a<0||b<0) return [];
+  const prev=new Int32Array(GW*GH).fill(-1), q=[b]; prev[b]=b;
+  for(let n=0;n<q.length&&prev[a]<0;n++){const c=q[n], i=c%GW;
+    for(const d of [i>0?c-1:-1,i<GW-1?c+1:-1,c-GW,c+GW]) if(d>=0&&d<GW*GH&&open_[d]&&prev[d]<0){prev[d]=c; q.push(d);}}
+  if(prev[a]<0) return [];
+  const path=[]; for(let c=a;c!==b;){c=prev[c]; path.push(centre(c));} return path;
+}
+const brains=[{o:monster,slow:1.3,fast:3,reach:.9,tall:3.2,maxX:65},{o:dog,slow:1.6,fast:3.6,reach:.7,tall:1.4,maxX:34}]
+  .map(b=>({...b,heard:null,until:0,path:[],think:0}));
+const grace={}; let netMon=null;
 function simulate(dt,now){
-  let bd=1e9; const mx=monster.position.x, mz=monster.position.z;
-  for(const [id,p] of Object.entries(players)){
-    if(!p.pose||(id==='host'&&god)||now<(grace[id]||0)) continue;
-    const [x,y,z]=p.pose.head; if(inBase(x,z)) continue; // safe area
-    const touched=[p.pose.head,p.pose.l,p.pose.r].some(a=>a[1]<3.2&&Math.hypot(a[0]-mx,a[2]-mz)<.9);
-    if(touched){grace[id]=now+4000; heard=null; send(id,{t:'caught'}); continue;}
-    const d=Math.hypot(x-mx,z-mz), range=p.pose.loud?24:p.pose.noise?12:0;
-    if(d<range&&d<bd){bd=d; heard=[x,z]; heardUntil=now+4000;} // it only knows where the sound was
-  }
-  if(now>heardUntil) heard=null;
-  hunting=!!heard&&!frozenMonster;
-  if(!frozenMonster){
-    const [tx,tz]=heard||[wander.x,wander.y], dx=tx-mx, dz=tz-mz, d=Math.hypot(dx,dz);
-    if(d<1){ if(heard) heard=null; else wander.set(Math.random()*30-15,Math.random()*22-17); }
-    else {const v=(heard?2.8:1.1)*dt; monster.position.x+=dx/d*v; monster.position.z+=dz/d*v; monster.rotation.y=Math.atan2(dx,dz);}
-    if(monster.position.z>8&&Math.abs(monster.position.x)<9) monster.position.z=8; // stays out of the main area
+  for(const m of brains){
+    const pos=m.o.position, mx=pos.x, mz=pos.z; let bd=1e9;
+    for(const [id,p] of Object.entries(players)){
+      if(!p.pose||(id==='host'&&god)||now<(grace[id]||0)) continue;
+      const [x,y,z]=p.pose.head; if(inBase(x,z)) continue; // safe area
+      if([p.pose.head,p.pose.l,p.pose.r].some(a=>a[1]<m.tall&&Math.hypot(a[0]-mx,a[2]-mz)<m.reach)){grace[id]=now+4000; m.heard=null; m.path=[]; send(id,{t:'caught'}); continue;}
+      const d=Math.hypot(x-mx,z-mz), range=p.pose.loud?30:p.pose.noise?14:0;
+      if(d<range&&d<bd&&x<m.maxX){bd=d; if(!m.heard) m.think=0; m.heard=[x,z]; m.until=now+6000;}
+    }
+    if(now>m.until) m.heard=null;
+    if(m===brains[0]) hunting=!!m.heard&&!frozenMonster; else dogHunt=!!m.heard&&!frozenMonster;
+    if(frozenMonster) continue;
+    if(now>m.think){ m.think=now+500;
+      if(m.heard) m.path=findPath([mx,mz],m.heard);
+      else if(!m.path.length) m.path=findPath([mx,mz],[Math.random()*(m.maxX+34)-34,Math.random()*55-35]);
+    }
+    if(!m.path.length){ if(m.heard&&Math.hypot(m.heard[0]-mx,m.heard[1]-mz)<1.5) m.heard=null; continue; }
+    const [tx,tz]=m.path[0], dx=tx-mx, dz=tz-mz, d=Math.hypot(dx,dz), v=(m.heard?m.fast:m.slow)*dt;
+    if(d<=v){pos.x=tx; pos.z=tz; m.path.shift();} else {pos.x+=dx/d*v; pos.z+=dz/d*v;}
+    if(d>.05) m.o.rotation.y=Math.atan2(dx,dz);
   }
   for(const o of ores){const p=o.by&&players[o.by]?.pose; if(p) o.p=[...p.r];}
-  if(ores.length<25&&Math.random()<dt*.5) ores.push(randomOre());
+  if(ores.filter(o=>o.hp>0).length<36&&Math.random()<dt*.6) ores.push(vein());
 }
 
 /* ---------- drawing other players and ores ---------- */
@@ -507,20 +634,24 @@ function sync(now){
     const key=p.name+p.lvl+p.owner;
     if(a.key!==key){a.key=key; a.tags.forEach(s=>{a.g.remove(s); drop(s);}); a.tags=[textSprite(`${p.name} [${p.lvl}]`,'#fff')];
       if(p.owner) a.tags.push(textSprite('OWNER','#ffd23f')); a.g.add(...a.tags);}
-    pose(a,p.pose.head,p.pose.yaw,p.pose.l,p.pose.r,now);
-    const [x,y,z]=p.pose.head; a.tags.forEach((s,i)=>s.position.set(x,y+.6+i*.22,z));
+    const q=a.smooth||(a.smooth={head:[...p.pose.head],l:[...p.pose.l],r:[...p.pose.r]});
+    for(const k of ['head','l','r']) for(let i=0;i<3;i++) q[k][i]+=(p.pose[k][i]-q[k][i])*(Math.abs(p.pose[k][i]-q[k][i])>3?1:.35);
+    pose(a,q.head,p.pose.yaw,q.l,q.r,now);
+    const [x,y,z]=q.head; a.tags.forEach((s,i)=>s.position.set(x,y+.6+i*.22,z));
   }
   const live=new Set();
-  for(const o of ores){live.add(o.id); let m=oreMeshes.get(o.id); if(!m){m=new THREE.Mesh(oreGeo,oreMats[o.type]); scene.add(m); oreMeshes.set(o.id,m);}
-    m.position.set(...o.p); m.rotation.y+=.02;}
+  for(const o of ores){live.add(o.id); let m=oreMeshes.get(o.id); if(!m){m=new THREE.Mesh(oreGeo,oreMats[o.type]); scene.add(m); oreMeshes.set(o.id,m); m.scale.setScalar(SCALE[o.size]);}
+    m.position.set(...o.p); if(o.hp<=0) m.rotation.y+=.02;}
   for(const [id,m] of oreMeshes) if(!live.has(id)){scene.remove(m); oreMeshes.delete(id);}
 }
 
 /* ---------- main loop ---------- */
+let cosKey='';
 const clock=new THREE.Clock(); let netTimer=0,hud=null,hudKey='';
 renderer.setAnimationLoop(now=>{
   const dt=Math.min(clock.getDelta(),.05); now=performance.now();
   if(analyser){analyser.getByteTimeDomainData(samples); let m=0; for(const v of samples) m=Math.max(m,Math.abs(v-128)); loud=m>35?now+800:loud;}
+  if(renderer.xr.isPresenting&&!calibrated&&camera.position.y>.3){drop_=camera.position.y-HEAD; rig.position.y=-drop_; calibrated=true;}
   if(renderer.xr.isPresenting){climb(dt); if(started) lobbyTouch();}
   else if(!frozen){const f=(keys.KeyS?1:0)-(keys.KeyW?1:0), s=(keys.KeyD?1:0)-(keys.KeyA?1:0), a=camera.rotation.y;
     rig.position.x+=(Math.sin(a)*f+Math.cos(a)*s)*4*speed*dt; rig.position.z+=(Math.cos(a)*f-Math.sin(a)*s)*4*speed*dt;}
@@ -531,9 +662,16 @@ renderer.setAnimationLoop(now=>{
     if(h.side==='left'){ // Y is button 5 on the left controller
       if(b[5]?.pressed){h.yHold+=dt; if(h.yHold>.6&&h.yHold<50){togglePanel(); h.yHold=100;}} else h.yHold=0;
     }
+    if(started&&dt>0){
+      const moved=h.hitPrev?h.hitPrev.distanceTo(h.grip.position):0; (h.hitPrev||=new THREE.Vector3()).copy(h.grip.position);
+      if(moved/dt>1.2&&performance.now()>(h.hitAt||0)){ h.grip.getWorldPosition(tmp);
+        const o=ores.find(o=>o.hp>0&&tmp.distanceTo(fix.set(...o.p))<.2+o.size*.14);
+        if(o){h.hitAt=performance.now()+300; noiseUntil=performance.now()+600; h.pad.hapticActuators?.[0]?.pulse(.9,70); if(isHost) mine_('host',o.id); else conn?.send({t:'mine',ore:o.id});}
+      }
+    }
     if(h.side==='right'&&started){
       const grip=b[1]?.pressed, p=h.grip.getWorldPosition(tmp);
-      if(grip&&!h.prev.grip){const o=ores.find(o=>!o.by&&p.distanceTo(fix.set(...o.p))<.35);
+      if(grip&&!h.prev.grip){const o=ores.find(o=>!o.by&&o.hp<=0&&p.distanceTo(fix.set(...o.p))<.25+o.size*.12);
         if(o){held=o.id; if(isHost) grab('host',o.id); else conn.send({t:'grab',ore:o.id}); h.pad.hapticActuators?.[0]?.pulse(.6,60);}}
       if(!grip&&h.prev.grip&&held!==null){const at=p.toArray(); if(isHost) release('host',at); else conn.send({t:'drop',p:at}); held=null;}
       h.prev.grip=grip;
@@ -546,13 +684,15 @@ renderer.setAnimationLoop(now=>{
     const e=new THREE.Euler().setFromQuaternion(camera.getWorldQuaternion(new THREE.Quaternion()),'YXZ');
     const pose_={head:headW.toArray(),l:pos('left'),r:pos('right'),yaw:e.y,loud:now<loud,noise:now<noiseUntil};
     if(isHost){players.host.pose=pose_; simulate(dt,now);}
-    if(netTimer>1/15){netTimer=0;
+    if(netTimer>1/20){netTimer=0;
       if(isHost){
         const pub={}; for(const [id,p] of Object.entries(players)) pub[id]={name:p.name,owner:p.owner,lvl:p.lvl,coins:p.coins,color:p.color,wear:p.wear,owned:p.owned,pose:p.pose}; // no device ids
-        for(const c of Object.values(clients)) if(c.open) c.send({t:'state',players:pub,ores,mon:[monster.position.x,monster.position.z,monster.rotation.y,hunting]});
+        for(const c of Object.values(clients)) if(c.open) c.send({t:'state',players:pub,ores,mon:[monster,dog].map((o,i)=>[o.position.x,o.position.z,o.rotation.y,i?dogHunt:hunting])});
       } else if(conn?.open) conn.send({t:'pose',...pose_});
     }
+    if(!isHost&&netMon) [monster,dog].forEach((o,i)=>{const [x,z,ry]=netMon[i]; o.position.x+=(x-o.position.x)*.25; o.position.z+=(z-o.position.z)*.25; o.rotation.y=ry;});
     sync(now); heartbeat(now);
+    const bought=players[myId]; if(bought?.owned){const k=JSON.stringify([bought.owned,bought.wear]); if(k!==cosKey){cosKey=k; store.set('hh_cos',{owned:bought.owned,wear:bought.wear});}}
     const look=me_();
     if(look){ for(const [a,m] of [[mine,false],[twin,true]]){ dress(a,look.color,look.wear);
         pose(a,m?flip(pose_.head):pose_.head,m?-pose_.yaw:pose_.yaw,m?flip(pose_.r):pose_.l,m?flip(pose_.l):pose_.r,now); } }
@@ -561,7 +701,8 @@ renderer.setAnimationLoop(now=>{
     if(me&&hudKey!==me.lvl+':'+me.coins){hudKey=me.lvl+':'+me.coins; if(hud){camera.remove(hud); hud.material.map.dispose(); hud.material.dispose();}
       hud=textSprite(`Lv ${me.lvl}  ${me.coins} coins`,'#ffd23f'); hud.scale.set(.4,.1,1); hud.position.set(0,.3,-1); camera.add(hud);}
   }
-  animateMonster(now,dt);
+  animateMonster(now,dt); animateDog(now,dogHunt,lastDog.distanceTo(dog.position)>dt*.3); lastDog.copy(dog.position);
+  rig.updateMatrixWorld(true); pointer(); staticFx(now);
   if(toastSprite) toastSprite.visible=now<toastUntil;
   renderer.render(scene,camera);
 });
